@@ -10,6 +10,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly fieldErrors?: Record<string, string[]>,
+    /** Other machine-readable members of the problem response, for example `method`. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -43,5 +45,6 @@ export async function unwrap<T>(
     problem.code ?? "server.unexpected",
     problem.detail ?? problem.title ?? "Something went wrong. Please try again.",
     problem.errors,
+    problem as Record<string, unknown>,
   );
 }

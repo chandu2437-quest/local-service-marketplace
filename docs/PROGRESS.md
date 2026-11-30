@@ -27,8 +27,8 @@ Test counts on 2026-11-30: 34 unit, 59 integration, 17 web unit, 36 end-to-end
 
 ### Known limits carried forward
 
-- Sign-in uses ASP.NET Core Identity. Email confirmation, password reset, turning MFA
-  off and refresh tokens are not built yet (ADR 0004); they need the email adapter.
+- Sign-in uses ASP.NET Core Identity. Password reset, changing email and refresh tokens
+  are not built yet (ADR 0004).
 - Rate limiting keys on client address; behind the web server it must use the forwarded
   address or the user before the pilot (ADR 0004).
 - Admin lists are capped (default 50, max 200) with search but without cursor paging yet.
@@ -69,6 +69,24 @@ Test counts on 2026-11-30: 45 unit, 72 integration, 73 web unit, 60 end-to-end
   newer schema version is not built.
 - End-to-end tests add providers to the development database on every run; there is no
   reset script yet.
+
+## Sign-in hardening (between Sprints 2 and 3) — complete
+
+Requested by the product owner: email confirmation and fuller two-step sign-in.
+
+- Email confirmation with a 6-digit code before first sign-in; resend; guess protection.
+- Two-step sign-in by authenticator app (with QR code) or emailed code; eight one-time
+  recovery codes; turning it off with password and code.
+- `IEmailSender` with a sandbox adapter and a development-only mailbox (API and web page).
+- Migration `EmailConfirmationAndTwoStepMethods`; existing accounts were marked confirmed.
+
+- Sign-up and sign-in validation: guessable passwords refused, all problems reported at
+  once, confirm password, show/hide, instant checks in the browser, clearer messages.
+
+Test counts on 2026-11-30: 84 unit, 85 integration, 108 web unit, 68 end-to-end.
+
+Open: no real email provider (production refuses to start until one is configured),
+password reset, changing email, and a support process for people locked out of two-step.
 
 ## Sprint 3: Discovery — next
 

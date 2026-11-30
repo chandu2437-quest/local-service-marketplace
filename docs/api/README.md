@@ -17,7 +17,8 @@
 - Edits send the `rowVersion` last read; a stale one returns 409.
 - Authentication: `Authorization: Bearer <access token>`. Sign-in failures: 401
   `auth.invalid_credentials` (deliberately the same for unknown email, wrong password,
-  wrong code and lockout) and 401 `auth.mfa_required`.
+  wrong code and lockout), 401 `auth.email_not_confirmed`, and 401 `auth.mfa_required` with
+  `method` (`authenticator` or `email`).
 
 - Money is an integer in minor units (cents) with a `currency` code.
 
@@ -34,6 +35,7 @@
 | Admin | `GET /v1/admin/users`, `/admin/providers` (filter `status=PendingReview` for the verification queue), `/admin/providers/{providerId}` | Admin, Support |
 | Admin | `POST /v1/admin/providers/{providerId}/review`, `/suspend`, `/reinstate` (reason required, audited) | Admin |
 | Admin | `PUT /v1/admin/users/{userId}/platform-role`; `POST /v1/admin/categories`, `/admin/categories/{id}/schemas` | Admin |
-| Authentication | `POST /v1/auth/register`, `/auth/sign-in` | Public, rate-limited; only while the platform is its own identity provider |
-| Authentication | `POST /v1/auth/mfa/enrollment`, `/auth/mfa/enrollment/complete` | Signed in |
+| Authentication | `POST /v1/auth/register`, `/auth/email/confirm`, `/auth/email/resend`, `/auth/sign-in` | Public, rate-limited; only while the platform is its own identity provider |
+| Two-step sign-in | `GET /v1/auth/mfa`; `POST /auth/mfa/enrollment`, `/enrollment/complete` (authenticator); `POST /auth/mfa/email`, `/email/complete`, `/email/code` (emailed codes); `POST /auth/mfa/disable` | Signed in |
+| Development | `GET /v1/dev/mailbox?to=` (sandbox emails) | Development only |
 | Authentication | `GET /v1/auth/demo-accounts` | Development only |

@@ -118,6 +118,27 @@ public sealed class MarketplaceApi : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
     }
 
+    /// <summary>The newest 6-digit code the sandbox emailed to an address.</summary>
+    public async Task<string> LatestEmailCodeAsync(string email)
+    {
+        var mailbox = Services.GetRequiredService<Marketplace.Infrastructure.ExternalServices.ISandboxMailbox>();
+        var message = (await mailbox.ListAsync(email, 1, CancellationToken.None)).FirstOrDefault()
+                      ?? throw new InvalidOperationException($"No email was sent to {email}.");
+        return System.Text.RegularExpressions.Regex.Match(message.TextBody, @"\b\d{6}\b").Value;
+    }
+
+    public async Task<int> EmailCountAsync(string email) =>
+        (await Services.GetRequiredService<Marketplace.Infrastructure.ExternalServices.ISandboxMailbox>().ListAsync(email, 50, CancellationToken.None)).Count;
+
+    /// <summary>Registers an account, confirms its email with the emailed code and signs in.</summary>
+    public async Task<HttpClient> RegisterConfirmedAsync(string email, string password, string name = "Pat Person")
+    {
+        var client = _factory.CreateClient();
+        (await client.PostAsJsonAsync("/v1/auth/register", new { email, password, displayName = name })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/v1/auth/email/confirm", new { email, code = await LatestEmailCodeAsync(email) })).EnsureSuccessStatusCode();
+        return WithToken(await PasswordSignInAsync(email, password));
+    }
+
     /// <summary>Enrols an authenticator for the signed-in account and returns its shared key.</summary>
     public static async Task<string> EnrolAuthenticatorAsync(HttpClient client)
     {

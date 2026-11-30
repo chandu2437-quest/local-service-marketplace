@@ -45,28 +45,81 @@ internal static class IdentityEndpoints
 
         var auth = endpoints.MapGroup("/auth").WithTags("Authentication").RequireRateLimiting(RateLimitPolicies.Auth);
 
-        auth.MapPost("/register", async Task<Ok<TokenResponse>> (RegisterRequest request, IAccountManager manager, CancellationToken ct) =>
-                ToResponse(await manager.RegisterAsync(new Registration(request.Email, request.Password, request.DisplayName), ct)))
+        auth.MapPost("/register", async Task<Ok<RegistrationResponse>> (RegisterRequest request, IAccountManager manager, CancellationToken ct) =>
+            {
+                var outcome = await manager.RegisterAsync(new Registration(request.Email, request.Password, request.DisplayName), ct);
+                return TypedResults.Ok(new RegistrationResponse(outcome.Email, outcome.EmailConfirmationRequired));
+            })
             .WithName("Register").ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        auth.MapPost("/email/confirm", async Task<NoContent> (ConfirmEmailRequest request, IAccountManager manager, CancellationToken ct) =>
+            {
+                await manager.ConfirmEmailAsync(request.Email, request.Code, ct);
+                return TypedResults.NoContent();
+            })
+            .WithName("ConfirmEmail").ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        auth.MapPost("/email/resend", async Task<NoContent> (ResendEmailConfirmationRequest request, IAccountManager manager, CancellationToken ct) =>
+            {
+                await manager.ResendEmailConfirmationAsync(request.Email, ct);
+                return TypedResults.NoContent();
+            })
+            .WithName("ResendEmailConfirmation");
 
         auth.MapPost("/sign-in", async Task<Ok<TokenResponse>> (SignInRequest request, IAccountManager manager, CancellationToken ct) =>
                 ToResponse(await manager.SignInAsync(new Credentials(request.Email, request.Password, request.TwoFactorCode), ct)))
             .WithName("SignIn").ProducesProblem(StatusCodes.Status401Unauthorized);
 
-        auth.MapPost("/mfa/enrollment", async Task<Ok<MfaEnrollmentResponse>> (IAccountManager manager, CancellationToken ct) =>
+        // ---- Two-step sign-in (signed-in users) -----------------------------------------
+        var mfa = auth.MapGroup("/mfa").RequireAuthorization();
+
+        mfa.MapGet("", async Task<Ok<MfaStatusResponse>> (IAccountManager manager, CancellationToken ct) =>
             {
-                var enrollment = await manager.BeginMfaEnrollmentAsync(ct);
+                var status = await manager.GetMfaStatusAsync(ct);
+                return TypedResults.Ok(new MfaStatusResponse(status.Enabled, status.Method, status.RecoveryCodesLeft));
+            })
+            .WithName("GetMfaStatus");
+
+        mfa.MapPost("/enrollment", async Task<Ok<MfaEnrollmentResponse>> (IAccountManager manager, CancellationToken ct) =>
+            {
+                var enrollment = await manager.BeginAuthenticatorEnrollmentAsync(ct);
                 return TypedResults.Ok(new MfaEnrollmentResponse(enrollment.SharedKey, enrollment.AuthenticatorUri));
             })
-            .WithName("BeginMfaEnrollment").RequireAuthorization().ProducesProblem(StatusCodes.Status409Conflict);
+            .WithName("BeginMfaEnrollment").ProducesProblem(StatusCodes.Status409Conflict);
 
-        auth.MapPost("/mfa/enrollment/complete", async Task<NoContent> (
+        mfa.MapPost("/enrollment/complete", async Task<Ok<RecoveryCodesResponse>> (
                 CompleteMfaEnrollmentRequest request, IAccountManager manager, CancellationToken ct) =>
+            TypedResults.Ok(new RecoveryCodesResponse((await manager.CompleteEnrollmentAsync(TwoFactorMethods.Authenticator, request.Code, ct)).Codes)))
+            .WithName("CompleteMfaEnrollment")
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        mfa.MapPost("/email", async Task<NoContent> (IAccountManager manager, CancellationToken ct) =>
             {
-                await manager.CompleteMfaEnrollmentAsync(request.Code, ct);
+                await manager.BeginEmailEnrollmentAsync(ct);
                 return TypedResults.NoContent();
             })
-            .WithName("CompleteMfaEnrollment").RequireAuthorization().ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+            .WithName("BeginEmailMfaEnrollment").ProducesProblem(StatusCodes.Status409Conflict);
+
+        mfa.MapPost("/email/complete", async Task<Ok<RecoveryCodesResponse>> (
+                CompleteMfaEnrollmentRequest request, IAccountManager manager, CancellationToken ct) =>
+            TypedResults.Ok(new RecoveryCodesResponse((await manager.CompleteEnrollmentAsync(TwoFactorMethods.Email, request.Code, ct)).Codes)))
+            .WithName("CompleteEmailMfaEnrollment")
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        mfa.MapPost("/email/code", async Task<NoContent> (IAccountManager manager, CancellationToken ct) =>
+            {
+                await manager.SendEmailSecondStepCodeAsync(ct);
+                return TypedResults.NoContent();
+            })
+            .WithName("SendEmailMfaCode").ProducesProblem(StatusCodes.Status409Conflict);
+
+        mfa.MapPost("/disable", async Task<NoContent> (DisableMfaRequest request, IAccountManager manager, CancellationToken ct) =>
+            {
+                await manager.DisableMfaAsync(request.Password, request.Code, ct);
+                return TypedResults.NoContent();
+            })
+            .WithName("DisableMfa")
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         // Fictional sample accounts, for local development only.
         if (!settings.DemoAccountsEnabled) return;

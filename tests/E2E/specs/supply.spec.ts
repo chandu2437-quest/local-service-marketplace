@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { expectNoAccessibilityViolations as expectAccessible, signInAs } from "./support";
+import { expectNoAccessibilityViolations as expectAccessible, registerNewAccount as registerAccount, signInAs } from "./support";
 
 const password = "correct horse battery staple";
 const unique = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -17,14 +17,7 @@ const notice = (page: Page, text: string | RegExp) => page.getByRole("status").f
 const alertWith = (page: Page, text: string | RegExp) => page.getByRole("alert").filter({ hasText: text });
 const heading = (page: Page, name: string | RegExp, level = 1) => page.getByRole("heading", { level, name });
 
-async function registerNewAccount(page: Page, displayName = "Erin Example") {
-  await page.goto("/register");
-  await page.getByLabel("Your name").fill(displayName);
-  await page.getByLabel("Email").fill(`e2e-${unique()}@test.example`);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL("/account");
-}
+const registerNewAccount = (page: Page, displayName = "Erin Example") => registerAccount(page, { displayName, password });
 
 /** Registers a new owner and creates a business through the form. Leaves the page on its dashboard. */
 async function createBusiness(page: Page) {

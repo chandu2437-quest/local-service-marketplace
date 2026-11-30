@@ -1,8 +1,10 @@
 using Marketplace.Infrastructure.Configuration;
+using Marketplace.Infrastructure.ExternalServices;
 using Marketplace.Infrastructure.Persistence;
 using Marketplace.SharedKernel.Auth;
 using Marketplace.SharedKernel.Configuration;
 using Marketplace.SharedKernel.Data;
+using Marketplace.SharedKernel.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -18,7 +20,14 @@ public static class DependencyInjection
     {
         services.AddValidatedOptions<DatabaseOptions>(DatabaseOptions.Section);
         services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseOptionsValidator>();
+        services.AddValidatedOptions<EmailOptions>(EmailOptions.Section);
+        services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
         services.AddSingleton(TimeProvider.System);
+
+        // Email: the sandbox adapter is the only one so far. A real provider registers here by Email:Provider.
+        services.AddSingleton<SandboxEmailSender>();
+        services.AddSingleton<IEmailSender>(provider => provider.GetRequiredService<SandboxEmailSender>());
+        services.AddSingleton<ISandboxMailbox>(provider => provider.GetRequiredService<SandboxEmailSender>());
 
         services.AddScoped<ActorContext>();
         services.AddScoped<ICurrentActor>(provider => provider.GetRequiredService<ActorContext>());

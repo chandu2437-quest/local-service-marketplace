@@ -70,6 +70,8 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
     Predicate = check => check.Tags.Contains(DependencyInjection.ReadinessTag),
 }).DisableRateLimiting();
 
+app.MapDevMailbox();
+
 var v1 = app.MapGroup("/v1");
 foreach (var module in Modules.All) module.MapEndpoints(v1);
 

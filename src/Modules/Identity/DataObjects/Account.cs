@@ -12,6 +12,8 @@ namespace Marketplace.Modules.Identity.DataObjects;
 public sealed class Account : IdentityUser<Guid>
 {
     public string DisplayName { get; set; } = "";
+    /// <summary>How the second step is done when two-step sign-in is on: "authenticator" or "email".</summary>
+    public string? TwoFactorMethod { get; set; }
 }
 
 internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
@@ -25,6 +27,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Property(a => a.Email).HasMaxLength(320);
         builder.Property(a => a.NormalizedEmail).HasMaxLength(320);
         builder.Property(a => a.DisplayName).HasMaxLength(200);
+        builder.Property(a => a.TwoFactorMethod).HasMaxLength(20);
         builder.Property(a => a.PhoneNumber).HasMaxLength(32);
         builder.Property(a => a.ConcurrencyStamp).IsConcurrencyToken().HasMaxLength(64);
         builder.Property(a => a.SecurityStamp).HasMaxLength(64);

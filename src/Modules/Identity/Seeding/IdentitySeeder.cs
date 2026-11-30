@@ -60,7 +60,7 @@ internal sealed class IdentitySeeder(
         {
             if (await identityProvider.ExistsAsync(person.Id)) continue;
             var result = await identityProvider.RegisterAsync(
-                $"{person.Key}{DemoIds.DemoEmailSuffix}", settings.DemoAccountPassword!, person.Name, person.Id);
+                $"{person.Key}{DemoIds.DemoEmailSuffix}", settings.DemoAccountPassword!, person.Name, person.Id, emailConfirmed: true);
             if (!result.Succeeded)
                 throw new InvalidOperationException(
                     $"Could not create sample account '{person.Key}': {string.Join(" ", result.Errors.SelectMany(e => e.Value))}");

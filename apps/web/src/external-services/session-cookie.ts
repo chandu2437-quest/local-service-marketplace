@@ -42,3 +42,40 @@ export async function writeSession(session: Session): Promise<void> {
 export async function clearSession(): Promise<void> {
   (await cookies()).delete(env().sessionCookieName);
 }
+
+const flashCookieName = "marketplace_flash";
+
+/**
+ * One-time data carried across a redirect, such as recovery codes that can be shown only
+ * once. Encrypted, httpOnly and short-lived; cleared as soon as it has been acknowledged.
+ */
+export async function writeFlash<T>(value: T): Promise<void> {
+  const { sessionSecret, appEnv } = env();
+  const ttl = 10 * 60;
+  (await cookies()).set({
+    name: flashCookieName,
+    value: await sealData(value, { password: sessionSecret, ttl }),
+    httpOnly: true,
+    secure: appEnv !== "development",
+    sameSite: "lax",
+    path: "/",
+    maxAge: ttl,
+  });
+}
+
+export async function readFlash<T>(): Promise<T | null> {
+  await connection();
+  const sealed = (await cookies()).get(flashCookieName)?.value;
+  if (!sealed) return null;
+  try {
+    const value = await unsealData<T>(sealed, { password: env().sessionSecret });
+    return value && Object.keys(value as object).length > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Only callable from a Server Action or Route Handler. */
+export async function clearFlash(): Promise<void> {
+  (await cookies()).delete(flashCookieName);
+}

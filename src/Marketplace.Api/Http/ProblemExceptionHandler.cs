@@ -31,6 +31,8 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, I
         var problem = new ProblemDetails { Status = status, Detail = detail };
         problem.Extensions["code"] = code;
         if (errors is { Count: > 0 }) problem.Extensions["errors"] = errors;
+        if (exception is MarketplaceException { Extensions: { } extensions })
+            foreach (var (key, value) in extensions) problem.Extensions[key] = value;
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem });
     }
 }

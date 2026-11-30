@@ -24,6 +24,8 @@ public sealed class MarketplaceException(int status, string code, string message
     public int Status { get; } = status;
     public string Code { get; } = code;
     public IReadOnlyDictionary<string, string[]>? FieldErrors { get; } = fieldErrors;
+    /// <summary>Extra machine-readable members added to the problem response.</summary>
+    public IReadOnlyDictionary<string, object?>? Extensions { get; init; }
 }
 
 public static class Errors

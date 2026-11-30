@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { safeNextPath } from "@/business-objects/navigation";
 import { Page } from "@/components/ui/page";
+import { env } from "@/config/env";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { listDemoAccounts } from "@/managers/account-manager";
 import { getCurrentUser } from "@/managers/auth-manager";
@@ -33,14 +34,20 @@ async function SignInPanel({ searchParams }: Pick<PageProps<"/sign-in">, "search
 
   // Sample accounts are a convenience; sign-in still works if they cannot be loaded.
   const demo = await listDemoAccounts().catch(() => null);
+  const notices: Record<string, string> = {
+    "two-step-on": "Two-step sign-in is on. Sign in again with your password and a code.",
+    "two-step-off": "Two-step sign-in is off. Sign in again with your password.",
+    "email-confirmed": "Your email is confirmed. You can sign in now.",
+  };
+  const notice = typeof params.notice === "string" ? notices[params.notice] : undefined;
   return (
     <>
-      {params.notice === "two-step-on" ? (
+      {notice ? (
         <p role="status" className="mb-6 rounded-lg border border-positive/30 bg-positive-surface px-4 py-3 text-sm text-positive">
-          Two-step sign-in is on. Sign in again with your password and a code.
+          {notice}
         </p>
       ) : null}
-      <SignInForm next={next} demo={demo} />
+      <SignInForm next={next} demo={demo} showMailbox={env().appEnv === "development"} />
     </>
   );
 }

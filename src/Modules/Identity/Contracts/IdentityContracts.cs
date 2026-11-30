@@ -18,9 +18,23 @@ public sealed record SignInRequest(string? Email, string? Password, string? TwoF
 
 public sealed record TokenResponse(string AccessToken, DateTimeOffset ExpiresAtUtc);
 
+public sealed record RegistrationResponse(string Email, bool EmailConfirmationRequired);
+
+public sealed record ConfirmEmailRequest(string? Email, string? Code);
+
+public sealed record ResendEmailConfirmationRequest(string? Email);
+
+/// <param name="Method">"authenticator" or "email"; null when two-step sign-in is off.</param>
+public sealed record MfaStatusResponse(bool Enabled, string? Method, int RecoveryCodesLeft);
+
 public sealed record MfaEnrollmentResponse(string SharedKey, string AuthenticatorUri);
 
 public sealed record CompleteMfaEnrollmentRequest(string? Code);
+
+/// <summary>One-time recovery codes. They are shown once and cannot be retrieved later.</summary>
+public sealed record RecoveryCodesResponse(IReadOnlyList<string> Codes);
+
+public sealed record DisableMfaRequest(string? Password, string? Code);
 
 public sealed record DemoAccountResponse(string Email, string DisplayName, PlatformRole PlatformRole);
 

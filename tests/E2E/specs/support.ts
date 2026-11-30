@@ -3,6 +3,64 @@ import { expect, type Page } from "@playwright/test";
 import { createHmac } from "node:crypto";
 
 export const samplePassword = "Sample-accounts-only-2026";
+export const apiUrl = `http://localhost:${process.env.E2E_API_PORT ?? "5180"}`;
+
+export const uniqueEmail = () => `e2e-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}@test.example`;
+
+/**
+ * The form that is on screen. Next.js keeps earlier pages mounted but hidden, so several
+ * pages can each have an "Email" field; role queries (the button) only match visible ones.
+ */
+export const formWith = (page: Page, button: string | RegExp) =>
+  page.locator("form").filter({ has: page.getByRole("button", { name: button, exact: typeof button === "string" }) });
+
+/** The newest 6-digit code the sandbox mailbox holds for an address, optionally from an email with a given subject. */
+export async function latestEmailCode(page: Page, email: string, subject?: RegExp): Promise<string> {
+  let code = "";
+  await expect(async () => {
+    const response = await page.request.get(`${apiUrl}/v1/dev/mailbox?to=${encodeURIComponent(email)}`);
+    const messages: { subject: string; textBody: string }[] = await response.json();
+    const message = messages.find((m) => !subject || subject.test(m.subject));
+    code = /\b\d{6}\b/.exec(message?.textBody ?? "")?.[0] ?? "";
+    expect(code, `an emailed code for ${email}`).not.toBe("");
+  }).toPass();
+  return code;
+}
+
+/** Fills in the sign-in form that is on screen and submits it. */
+export async function signInWithPassword(page: Page, email: string, password: string, code?: string) {
+  const form = formWith(page, "Sign in");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password", { exact: true }).fill(password);
+  if (code) await form.getByLabel(/code/i).fill(code);
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+/**
+ * Registers through the form, confirms the email with the emailed code and signs in.
+ * Ends on the account page.
+ */
+export async function registerNewAccount(page: Page, options: { email?: string; password?: string; displayName?: string } = {}) {
+  const email = options.email ?? uniqueEmail();
+  const password = options.password ?? "correct horse battery staple";
+  await page.goto("/register");
+  const registration = formWith(page, "Create account");
+  await registration.getByLabel("Your name").fill(options.displayName ?? "Erin Example");
+  await registration.getByLabel("Email").fill(email);
+  await registration.getByLabel("Password", { exact: true }).fill(password);
+  await registration.getByLabel("Confirm password", { exact: true }).fill(password);
+  await registration.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Confirm your email" })).toBeVisible();
+  const confirmation = formWith(page, "Confirm email");
+  await confirmation.getByLabel("Confirmation code").fill(await latestEmailCode(page, email, /Confirm your email/));
+  await confirmation.getByRole("button", { name: "Confirm email" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Your email is confirmed." })).toBeVisible();
+  await signInWithPassword(page, email, password);
+  await expect(page.getByRole("heading", { level: 1, name: "Your account" })).toBeVisible();
+  return { email, password };
+}
 
 /** Chooses a sample account (which fills in the form) and submits the real sign-in form. */
 export async function submitSampleSignIn(page: Page, name: string | RegExp) {

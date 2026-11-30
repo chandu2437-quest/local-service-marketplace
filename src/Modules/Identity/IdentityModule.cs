@@ -65,8 +65,11 @@ public sealed class IdentityModule : IModule
                 identity.Lockout.MaxFailedAccessAttempts = 5;
                 identity.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 identity.Tokens.AuthenticatorTokenProvider = TokenOptions.DefaultAuthenticatorProvider;
+                // Emailed codes are short-lived 6-digit codes tied to the account's security stamp.
+                identity.Tokens.EmailConfirmationTokenProvider = TokenOptions.DefaultEmailProvider;
             })
-            .AddTokenProvider<AuthenticatorTokenProvider<Account>>(TokenOptions.DefaultAuthenticatorProvider);
+            .AddTokenProvider<AuthenticatorTokenProvider<Account>>(TokenOptions.DefaultAuthenticatorProvider)
+            .AddTokenProvider<EmailTokenProvider<Account>>(TokenOptions.DefaultEmailProvider);
 
         // Identity's EF store runs on the shared unit of work. The module only knows the
         // IMarketplaceDb abstraction, which the one DbContext of the monolith implements.

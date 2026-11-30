@@ -44,19 +44,29 @@ public sealed class HostStartupTests
     }
 
     [Fact]
-    public async Task Host_starts_in_production_once_deploy_settings_are_supplied()
+    public void Production_refuses_the_sandbox_email_adapter()
     {
-        await using var factory = Factory("Production", ConnectionString, SigningKey);
+        // Until a real email provider is configured, a production host must not start:
+        // confirmation and sign-in codes would never be delivered.
+        using var factory = Factory("Production", ConnectionString, SigningKey);
+        Assert.Contains("Email:Provider", StartupFailures(factory));
+    }
+
+    [Fact]
+    public async Task Host_starts_outside_development_once_deploy_settings_are_supplied()
+    {
+        await using var factory = Factory("Staging", ConnectionString, SigningKey);
         var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
-        // Sample accounts do not exist outside Development.
+        // Sample accounts and the sandbox mailbox do not exist outside Development.
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/v1/auth/demo-accounts")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/v1/dev/mailbox?to=a@b.example")).StatusCode);
     }
 
     [Fact]
     public void Sample_accounts_cannot_be_enabled_outside_development()
     {
-        using var factory = Factory("Production", ConnectionString, SigningKey, ("Auth:DemoAccountPassword", "Sample-accounts-only-2026"));
+        using var factory = Factory("Staging", ConnectionString, SigningKey, ("Auth:DemoAccountPassword", "Sample-accounts-only-2026"));
         Assert.Contains("DemoAccountPassword", StartupFailures(factory));
     }
 
@@ -70,7 +80,7 @@ public sealed class HostStartupTests
     [Fact]
     public void External_identity_provider_requires_its_authority()
     {
-        using var factory = Factory("Production", ConnectionString, ("Auth:LocalIdentityEnabled", "false"));
+        using var factory = Factory("Staging", ConnectionString, ("Auth:LocalIdentityEnabled", "false"));
         Assert.Contains("Authority", StartupFailures(factory));
     }
 
@@ -78,7 +88,7 @@ public sealed class HostStartupTests
     public async Task Switching_to_an_external_identity_provider_is_configuration_only()
     {
         // For example Okta: no signing key, no local sign-in endpoints; tokens are validated against the authority.
-        await using var factory = Factory("Production", ConnectionString,
+        await using var factory = Factory("Staging", ConnectionString,
             ("Auth:LocalIdentityEnabled", "false"), ("Auth:Authority", "https://example.okta.test/oauth2/default"));
         var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
