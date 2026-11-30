@@ -1,0 +1,17 @@
+using Marketplace.Modules.Catalog;
+using Marketplace.Modules.Identity;
+using Marketplace.Modules.Providers;
+using Marketplace.SharedKernel;
+
+namespace Marketplace.Api.Configuration;
+
+public static class Modules
+{
+    /// <summary>Every module of the monolith. Add new modules here and nowhere else.</summary>
+    public static IReadOnlyList<IModule> All { get; } =
+    [
+        new IdentityModule(),
+        new ProvidersModule(),
+        new CatalogModule(),
+    ];
+}

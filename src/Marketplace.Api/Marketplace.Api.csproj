@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>marketplace-api-dev</UserSecretsId>
+    <!-- Every environment listed here must have a complete appsettings.{Environment}.json. -->
+    <RequiredEnvironments>Development;Staging;Production</RequiredEnvironments>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Marketplace.Infrastructure\Marketplace.Infrastructure.csproj" />
+    <InternalsVisibleTo Include="Marketplace.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
+  </ItemGroup>
+
+  <!--
+    Fails the build when any required environment is missing a setting, has an invalid
+    value, or commits a value that must be supplied at deploy time.
+    Skip (for example in an IDE inner loop) with -p:SkipConfigVerification=true.
+  -->
+  <Target Name="VerifyConfiguration" AfterTargets="Build"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipConfigVerification)' != 'true'">
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;$(TargetPath)&quot; verify-config --content-root &quot;$(MSBuildProjectDirectory)&quot; --environments &quot;$(RequiredEnvironments)&quot;"
+          EnvironmentVariables="DOTNET_ENVIRONMENT=Build;ASPNETCORE_ENVIRONMENT=Build" />
+  </Target>
+</Project>
