@@ -12,6 +12,8 @@ public interface ICatalogStore
     Task<IReadOnlyList<CategorySummary>> ListCategoriesAsync(bool includeHidden, CancellationToken cancellationToken);
     Task<CategoryDetails?> FindCategoryAsync(string slug, bool includeHidden, CancellationToken cancellationToken);
     Task<Category?> FindCategoryAsync(Guid id, CancellationToken cancellationToken);
+    Task<CategoryDetails?> FindCategoryDetailsAsync(Guid id, CancellationToken cancellationToken);
+    Task<bool> PricingModelRequiresQuoteAsync(string key, CancellationToken cancellationToken);
     Task<bool> CategorySlugExistsAsync(string slug, CancellationToken cancellationToken);
     Task<int> LatestSchemaVersionAsync(Guid categoryId, CancellationToken cancellationToken);
     void Add(Category category);
@@ -44,10 +46,18 @@ internal sealed class CatalogStore(IMarketplaceDb db) : ICatalogStore
         return [.. categories.Select(c => ToSummary(c, latest.GetValueOrDefault(c.Id)?.Version, latest.GetValueOrDefault(c.Id)?.PricingModelKey))];
     }
 
-    public async Task<CategoryDetails?> FindCategoryAsync(string slug, bool includeHidden, CancellationToken cancellationToken)
+    public async Task<CategoryDetails?> FindCategoryAsync(string slug, bool includeHidden, CancellationToken cancellationToken) =>
+        await WithCurrentSchemaAsync(await db.Set<Category>().AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Slug == slug && (includeHidden || c.Status != CategoryStatus.Hidden), cancellationToken), cancellationToken);
+
+    public async Task<CategoryDetails?> FindCategoryDetailsAsync(Guid id, CancellationToken cancellationToken) =>
+        await WithCurrentSchemaAsync(await db.Set<Category>().AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken), cancellationToken);
+
+    public Task<bool> PricingModelRequiresQuoteAsync(string key, CancellationToken cancellationToken) =>
+        db.Set<PricingModel>().Where(m => m.Key == key).Select(m => m.RequiresQuote).FirstOrDefaultAsync(cancellationToken);
+
+    private async Task<CategoryDetails?> WithCurrentSchemaAsync(Category? category, CancellationToken cancellationToken)
     {
-        var category = await db.Set<Category>().AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Slug == slug && (includeHidden || c.Status != CategoryStatus.Hidden), cancellationToken);
         if (category is null) return null;
 
         var schema = await db.Set<ServiceSchema>().AsNoTracking()

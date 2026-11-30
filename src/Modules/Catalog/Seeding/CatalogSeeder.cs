@@ -1,5 +1,6 @@
 using Marketplace.Modules.Catalog.BusinessObjects;
 using Marketplace.Modules.Catalog.DataObjects;
+using Marketplace.Modules.Pricing.BusinessObjects;
 using Marketplace.SharedKernel.Data;
 using Marketplace.SharedKernel.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -57,8 +58,8 @@ internal sealed class CatalogSeeder(IMarketplaceDb db, TimeProvider clock) : ISe
             ("electricity", "Electricity", "Compare electricity plans.", CategoryStatus.ComingSoon, ["power", "energy"], null, null),
         ];
 
-        var existing = await db.Set<Category>().Select(c => c.Slug).ToListAsync(cancellationToken);
         var now = clock.GetUtcNow();
+        var existing = await db.Set<Category>().Select(c => c.Slug).ToListAsync(cancellationToken);
         var order = 0;
         foreach (var c in categories)
         {
@@ -76,6 +77,62 @@ internal sealed class CatalogSeeder(IMarketplaceDb db, TimeProvider clock) : ISe
                     Id = Guid.CreateVersion7(), CategoryId = category.Id, Version = 1, PricingModelKey = c.Model,
                     InputSchemaJson = c.Schema.ToJson(), PublishedAtUtc = now,
                 });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        await SeedServicesAsync(now, cancellationToken);
+    }
+
+    /// <summary>Fictional service menus for the three sample providers. Prices are invented.</summary>
+    private async Task SeedServicesAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await db.Set<Service>().AnyAsync(s => s.ProviderId == DemoIds.Providers.SparkleCleaning
+                                                  || s.ProviderId == DemoIds.Providers.LoneStarDetailing
+                                                  || s.ProviderId == DemoIds.Providers.MariaCleaning, cancellationToken)) return;
+
+        static PriceRules Cleaning(long basePrice, long perBedroom, long perBathroom, long deep, long weekly, params PriceAddOn[] addOns) =>
+            new("USD", basePrice, null,
+            [
+                new("bedrooms", AdjustmentKinds.PerUnit, Amount: perBedroom),
+                new("bathrooms", AdjustmentKinds.PerUnit, Amount: perBathroom),
+                new("cleaningType", AdjustmentKinds.Option, OptionAmounts: new Dictionary<string, long> { ["deep"] = deep }),
+                new("frequency", AdjustmentKinds.Option, OptionAmounts: new Dictionary<string, long> { ["weekly"] = weekly, ["biweekly"] = weekly / 2 }),
+            ], addOns);
+
+        var detailing = new PriceRules("USD", 4900, null,
+        [
+            new("vehicleType", AdjustmentKinds.Option, OptionAmounts: new Dictionary<string, long> { ["suv"] = 1500, ["truck"] = 2000, ["van"] = 2500 }),
+            new("package", AdjustmentKinds.Option, OptionAmounts: new Dictionary<string, long> { ["interior"] = 5000, ["full"] = 10000 }),
+        ], [new("wax", "Hand wax", 3500), new("engine", "Engine bay clean", 3000)]);
+
+        (Guid ProviderId, string Category, string Name, string Description, int Minutes, PriceRules Rules)[] menu =
+        [
+            (DemoIds.Providers.SparkleCleaning, "residential-cleaning", "Home cleaning",
+                "Two-person team. Supplies included. Kitchens, bathrooms, floors and dusting.", 120,
+                Cleaning(6500, 1000, 1500, 4500, -1000, new PriceAddOn("oven", "Inside oven", 2500), new PriceAddOn("fridge", "Inside fridge", 2000))),
+            (DemoIds.Providers.MariaCleaning, "residential-cleaning", "Apartment cleaning",
+                "Independent cleaner for apartments and small homes. Bring-your-own supplies on request.", 150,
+                Cleaning(5500, 900, 1200, 4000, -800, new PriceAddOn("laundry", "One load of laundry", 1500))),
+            (DemoIds.Providers.LoneStarDetailing, "mobile-car-detailing", "Mobile detailing",
+                "We come to your driveway or office car park with water and power.", 90, detailing),
+        ];
+
+        foreach (var item in menu)
+        {
+            var category = await db.Set<Category>().FirstAsync(c => c.Slug == item.Category, cancellationToken);
+            var schema = await db.Set<ServiceSchema>().Where(s => s.CategoryId == category.Id)
+                .OrderByDescending(s => s.Version).FirstAsync(cancellationToken);
+            var service = new Service
+            {
+                Id = Guid.CreateVersion7(), ProviderId = item.ProviderId, CategoryId = category.Id, SchemaId = schema.Id,
+                Name = item.Name, Description = item.Description, DurationMinutes = item.Minutes,
+                Status = ServiceStatus.Published, CurrentPriceVersion = 1, CreatedAtUtc = now, UpdatedAtUtc = now,
+            };
+            db.Set<Service>().Add(service);
+            db.Set<ServicePriceVersion>().Add(new ServicePriceVersion
+            {
+                Id = Guid.CreateVersion7(), ServiceId = service.Id, ProviderId = item.ProviderId, Version = 1,
+                RulesJson = item.Rules.ToJson(), Currency = item.Rules.Currency!, EffectiveAtUtc = now,
+            });
         }
         await db.SaveChangesAsync(cancellationToken);
     }

@@ -84,13 +84,80 @@ internal static class ProviderEndpoints
             .WithName("RemoveProviderMember")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
 
+        // ---- Onboarding (owners) ---------------------------------------------------------
+        portal.MapGet("/{providerId:guid}/onboarding", async Task<Ok<ProviderOnboardingResponse>> (
+                Guid providerId, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.GetAsync(providerId, ct))))
+            .WithName("GetProviderOnboarding").ProducesProblem(StatusCodes.Status403Forbidden);
+
+        portal.MapPut("/{providerId:guid}/service-area", async Task<Ok<ProviderOnboardingResponse>> (
+                Guid providerId, SetServiceAreaRequest request, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.SetServiceAreaAsync(providerId,
+                new ServiceAreaChange(request.PostalCode, request.ServiceRadiusKm), ct))))
+            .WithName("SetProviderServiceArea")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        portal.MapPut("/{providerId:guid}/verification", async Task<Ok<ProviderOnboardingResponse>> (
+                Guid providerId, SaveVerificationRequest request, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.SaveVerificationAsync(providerId,
+                new VerificationSubmission(request.LegalName, request.LicenseNumber, request.InsuranceReference), ct))))
+            .WithName("SaveProviderVerification")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        portal.MapPut("/{providerId:guid}/slug", async Task<Ok<SlugResponse>> (
+                Guid providerId, ChangeSlugRequest request, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(new SlugResponse(await manager.ChangeSlugAsync(providerId, request.Slug, ct))))
+            .WithName("ChangeProviderSlug")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        portal.MapPost("/{providerId:guid}/submit", async Task<Ok<ProviderOnboardingResponse>> (
+                Guid providerId, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.SubmitForReviewAsync(providerId, ct))))
+            .WithName("SubmitProviderForReview")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
+
+        // ---- Admin review ----------------------------------------------------------------
+        var review = endpoints.MapGroup("/admin/providers/{providerId:guid}").WithTags("Admin");
+
+        review.MapGet("", async Task<Ok<ProviderWorkspaceResponse>> (Guid providerId, IProviderManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.GetWorkspaceAsync(providerId, ct))))
+            .WithName("AdminGetProvider").RequireAuthorization(Policies.PlatformStaff).ProducesProblem(StatusCodes.Status404NotFound);
+
+        review.MapPost("/review", async Task<Ok<ProviderOnboardingResponse>> (
+                Guid providerId, ReviewProviderRequest request, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.ReviewAsync(providerId, request.Decision, request.Reason, ct))))
+            .WithName("AdminReviewProvider").RequireAuthorization(Policies.PlatformAdmin)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        review.MapPost("/suspend", async Task<Ok<ProviderOnboardingResponse>> (
+                Guid providerId, ReasonRequest request, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.SetSuspendedAsync(providerId, suspended: true, request.Reason, ct))))
+            .WithName("AdminSuspendProvider").RequireAuthorization(Policies.PlatformAdmin)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        review.MapPost("/reinstate", async Task<Ok<ProviderOnboardingResponse>> (
+                Guid providerId, ReasonRequest request, IProviderOnboardingManager manager, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await manager.SetSuspendedAsync(providerId, suspended: false, request.Reason, ct))))
+            .WithName("AdminReinstateProvider").RequireAuthorization(Policies.PlatformAdmin)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
         // ---- Admin -----------------------------------------------------------------------
         endpoints.MapGet("/admin/providers", async Task<Ok<IReadOnlyList<ProviderAdminSummaryResponse>>> (
-                ProviderStatus? status, int? limit, IProviderManager manager, CancellationToken ct) =>
-            TypedResults.Ok<IReadOnlyList<ProviderAdminSummaryResponse>>([.. (await manager.ListForAdminAsync(status, limit, ct))
+                ProviderStatus? status, string? search, int? limit, IProviderManager manager, CancellationToken ct) =>
+            TypedResults.Ok<IReadOnlyList<ProviderAdminSummaryResponse>>([.. (await manager.ListForAdminAsync(status, search, limit, ct))
                 .Select(p => new ProviderAdminSummaryResponse(p.Id, p.Slug, p.DisplayName, p.TypeKey, p.Status, p.VerificationStatus, p.CreatedAtUtc))]))
             .WithName("AdminListProviders").WithTags("Admin").RequireAuthorization(Policies.PlatformStaff);
     }
+
+    private static ProviderOnboardingResponse ToResponse(ProviderOnboarding o) =>
+        new(o.ProviderId, o.Status, o.VerificationStatus, o.ReviewReason,
+            [.. o.Steps.Select(step => new OnboardingStepResponse(step.Key, step.Title, step.Done))],
+            o.ServiceArea is null
+                ? null
+                : new ServiceAreaResponse(o.ServiceArea.City, o.ServiceArea.Region, o.ServiceArea.PostalCode, o.ServiceArea.CountryCode, o.ServiceArea.ServiceRadiusMeters),
+            o.IsComplete, o.CanSubmit);
 
     private static ProviderWorkspaceResponse ToResponse(ProviderWorkspace w) =>
         new(w.Id, w.Slug, w.DisplayName, w.About, w.TypeKey, w.Status, w.TimeZoneId, w.MyRole, w.RowVersion,

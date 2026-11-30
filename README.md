@@ -43,6 +43,8 @@ dotnet test       # unit + integration (starts a throwaway SQL Server container)
 npm --prefix apps/web run lint && npm --prefix apps/web run typecheck && npm --prefix apps/web test
 APP_ENV=production npm --prefix apps/web run build
 (cd tests/E2E && npm install && npx playwright install chromium && npx playwright test)
+# beside an app that is already running:
+# E2E_API_PORT=5181 E2E_WEB_PORT=3101 E2E_WEB_PRODUCTION=1 npx playwright test
 ```
 
 Faster integration runs against the local SQL Server instead of a new container:

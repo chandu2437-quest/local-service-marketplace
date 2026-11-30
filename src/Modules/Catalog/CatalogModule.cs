@@ -3,6 +3,7 @@ using Marketplace.Modules.Catalog.Endpoints;
 using Marketplace.Modules.Catalog.Managers;
 using Marketplace.Modules.Catalog.Seeding;
 using Marketplace.SharedKernel;
+using Marketplace.SharedKernel.ModuleContracts;
 using Marketplace.SharedKernel.Seeding;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -19,11 +20,18 @@ public sealed class CatalogModule : IModule
     {
         services.AddScoped<ICatalogStore, CatalogStore>();
         services.AddScoped<ICatalogManager, CatalogManager>();
+        services.AddScoped<IServiceStore, ServiceStore>();
+        services.AddScoped<IServiceManager, ServiceManager>();
+        services.AddScoped<IServiceCatalog, ServiceCatalog>();
         services.AddScoped<ISeedContributor, CatalogSeeder>();
     }
 
     public void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogModule).Assembly);
 
-    public void MapEndpoints(IEndpointRouteBuilder endpoints) => CatalogEndpoints.Map(endpoints);
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        CatalogEndpoints.Map(endpoints);
+        CatalogEndpoints.MapServices(endpoints);
+    }
 }

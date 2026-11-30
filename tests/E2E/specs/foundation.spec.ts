@@ -68,12 +68,16 @@ test.describe("roles", () => {
     await expect(page.getByText("Your role: Staff")).toBeVisible();
   });
 
-  test("an administrator sees every provider in the admin console", async ({ page }) => {
+  test("an administrator finds any provider in the admin console", async ({ page }) => {
     await signInAs(page, /Avery Admin/, "/admin");
-    const table = page.getByRole("table");
-    for (const name of ["Sparkle & Shine Cleaning Co.", "Lone Star Mobile Detailing", "Maria's Home Cleaning"])
-      await expect(table.getByRole("rowheader", { name })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "All providers" })).toBeVisible();
     await expectNoAccessibilityViolations(page);
+    // Search by name: the list shows the newest providers first and tests keep adding more.
+    for (const name of ["Sparkle & Shine Cleaning Co.", "Lone Star Mobile Detailing", "Maria's Home Cleaning"]) {
+      await page.getByRole("searchbox", { name: "Find a provider" }).fill(name.slice(0, 9));
+      await page.getByRole("button", { name: "Search" }).click();
+      await expect(page.getByRole("table").getByRole("rowheader", { name })).toBeVisible();
+    }
   });
 
   test("signing out ends the session", async ({ page }) => {

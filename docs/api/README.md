@@ -12,21 +12,27 @@
 - Errors are RFC 9457 ProblemDetails with a stable `code` and, for validation, `errors`
   keyed by field: 401 `auth.unauthenticated`, 403 `auth.forbidden`,
   404 `resource.not_found`, 409 `resource.conflict` / `resource.stale_version`,
-  422 `request.invalid`, 429 `request.rate_limited`.
+  422 `request.invalid`, 429 `request.rate_limited`; submitting an unfinished business
+  returns 409 `provider.onboarding_incomplete` with the open steps in `errors`.
 - Edits send the `rowVersion` last read; a stale one returns 409.
 - Authentication: `Authorization: Bearer <access token>`. Sign-in failures: 401
   `auth.invalid_credentials` (deliberately the same for unknown email, wrong password,
   wrong code and lockout) and 401 `auth.mfa_required`.
 
-## Sprint 1 endpoints
+- Money is an integer in minor units (cents) with a `currency` code.
+
+## Endpoints
 
 | Area | Endpoints | Access |
 |---|---|---|
 | Catalog | `GET /v1/categories`, `/categories/{slug}`, `/pricing-models` | Public |
-| Providers | `GET /v1/providers/{slug}`, `/provider-types` | Public |
+| Providers | `GET /v1/providers/{slug}` (also answers a former address with the current profile), `/providers/{slug}/services`, `/provider-types` | Public; active providers only |
 | Identity | `GET /v1/me` | Signed in |
 | Provider portal | `GET, POST /v1/provider/organizations`; `GET, PUT /{providerId}`; `GET, POST /{providerId}/members`; `DELETE /{providerId}/members/{userId}` | Member (Owner to manage) |
-| Admin | `GET /v1/admin/users`, `/admin/providers` | Admin, Support |
+| Onboarding | `GET /v1/provider/organizations/{providerId}/onboarding`; `PUT .../service-area`, `.../verification`, `.../slug`; `POST .../submit` | Owner |
+| Services | `GET, POST /v1/provider/organizations/{providerId}/services`; `GET, PUT /v1/provider/services/{serviceId}`; `POST .../publish`, `.../archive`, `.../price-preview` | Member to view and preview, Owner to change |
+| Admin | `GET /v1/admin/users`, `/admin/providers` (filter `status=PendingReview` for the verification queue), `/admin/providers/{providerId}` | Admin, Support |
+| Admin | `POST /v1/admin/providers/{providerId}/review`, `/suspend`, `/reinstate` (reason required, audited) | Admin |
 | Admin | `PUT /v1/admin/users/{userId}/platform-role`; `POST /v1/admin/categories`, `/admin/categories/{id}/schemas` | Admin |
 | Authentication | `POST /v1/auth/register`, `/auth/sign-in` | Public, rate-limited; only while the platform is its own identity provider |
 | Authentication | `POST /v1/auth/mfa/enrollment`, `/auth/mfa/enrollment/complete` | Signed in |

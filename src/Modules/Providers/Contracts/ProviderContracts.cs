@@ -33,3 +33,21 @@ public sealed record UpdateProviderProfileRequest(string? DisplayName, string? A
 public sealed record ProviderMemberResponse(Guid UserId, string Email, string DisplayName, ProviderRole Role, DateTimeOffset JoinedAtUtc);
 
 public sealed record AddProviderMemberRequest(string? Email, ProviderRole Role);
+
+public sealed record OnboardingStepResponse(string Key, string Title, bool Done);
+
+public sealed record ProviderOnboardingResponse(
+    Guid ProviderId, ProviderStatus Status, VerificationStatus VerificationStatus, string? ReviewReason,
+    IReadOnlyList<OnboardingStepResponse> Steps, ServiceAreaResponse? ServiceArea, bool IsComplete, bool CanSubmit);
+
+public sealed record SetServiceAreaRequest(string? PostalCode, int ServiceRadiusKm);
+
+public sealed record SaveVerificationRequest(string? LegalName, string? LicenseNumber, string? InsuranceReference);
+
+public sealed record ChangeSlugRequest(string? Slug);
+
+public sealed record SlugResponse(string Slug);
+
+public sealed record ReviewProviderRequest(ReviewDecision Decision, string? Reason);
+
+public sealed record ReasonRequest(string? Reason);

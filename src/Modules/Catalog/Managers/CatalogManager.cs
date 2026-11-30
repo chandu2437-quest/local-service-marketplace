@@ -5,6 +5,7 @@ using Marketplace.SharedKernel;
 using Marketplace.SharedKernel.Auth;
 using Marketplace.SharedKernel.Data;
 using Marketplace.SharedKernel.Errors;
+using Marketplace.SharedKernel.ModuleContracts;
 
 namespace Marketplace.Modules.Catalog.Managers;
 
@@ -19,15 +20,27 @@ public interface ICatalogManager
     Task<ServiceSchemaInfo> PublishSchemaAsync(Guid categoryId, NewServiceSchema input, CancellationToken cancellationToken);
 }
 
-internal sealed class CatalogManager(ICatalogStore store, ICurrentActor actor, IAuditLog audit, TimeProvider clock) : ICatalogManager
+internal sealed class CatalogManager(
+    ICatalogStore store, IServiceStore services, IProviderDirectory providers, ICurrentActor actor, IAuditLog audit, TimeProvider clock)
+    : ICatalogManager
 {
     private bool IsStaff => actor.PlatformRole is PlatformRole.Admin or PlatformRole.Support;
 
     public Task<IReadOnlyList<PricingModelInfo>> ListPricingModelsAsync(CancellationToken cancellationToken) =>
         store.ListPricingModelsAsync(cancellationToken);
 
-    public Task<IReadOnlyList<CategorySummary>> ListCategoriesAsync(CancellationToken cancellationToken) =>
-        store.ListCategoriesAsync(includeHidden: IsStaff, cancellationToken);
+    public async Task<IReadOnlyList<CategorySummary>> ListCategoriesAsync(CancellationToken cancellationToken)
+    {
+        var categories = await store.ListCategoriesAsync(includeHidden: IsStaff, cancellationToken);
+
+        // Inventory per category: providers that are publicly visible and have a published service.
+        var byCategory = await services.PublishedProvidersByCategoryAsync(cancellationToken);
+        var active = await providers.FilterActiveAsync([.. byCategory.Values.SelectMany(ids => ids).Distinct()], cancellationToken);
+        return [.. categories.Select(c => c with
+        {
+            ActiveProviderCount = byCategory.GetValueOrDefault(c.Id)?.Count(active.Contains) ?? 0,
+        })];
+    }
 
     public async Task<CategoryDetails> GetCategoryAsync(string slug, CancellationToken cancellationToken) =>
         await store.FindCategoryAsync(slug, includeHidden: IsStaff, cancellationToken) ?? throw Errors.NotFound("Category not found.");

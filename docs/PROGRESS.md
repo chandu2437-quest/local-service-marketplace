@@ -31,20 +31,53 @@ Test counts on 2026-11-30: 34 unit, 59 integration, 17 web unit, 36 end-to-end
   off and refresh tokens are not built yet (ADR 0004); they need the email adapter.
 - Rate limiting keys on client address; behind the web server it must use the forwarded
   address or the user before the pilot (ADR 0004).
-- Admin lists are capped (default 50, max 200) without cursor paging yet.
+- Admin lists are capped (default 50, max 200) with search but without cursor paging yet.
 - Members are added by the email of someone who has already signed in; email invitations
   come with notifications (Sprint 5).
 - The outbox table exists; its dispatcher arrives with notifications (Sprint 5).
 - Home page category cards are not links until search exists (Sprint 3).
+- CI's end-to-end job failed one mobile test on the Sprint 1 push (header overflow); fixed in
+  Sprint 2 with a test, pending confirmation on the next push.
 
-## Sprint 2: Supply — next
+## Sprint 2: Supply — complete
 
-Onboarding, verification, catalog, storefront. Acceptance: publish a verified provider.
-Before starting, re-run the Sprint 1 checks in the README ("Check everything").
+Blueprint acceptance: *onboarding, verification, catalog, storefront; publish verified provider.*
 
-## Sprints 3-7 — not started
+| Criterion | Evidence |
+|---|---|
+| Onboarding | Create a business, four-step checklist (description, service area, verification details, first published service), drafts saved at every step, submit for review |
+| Verification | Admin approves or rejects with a recorded reviewer and reason; rejected providers see the reason and resubmit; suspend and reinstate; all audited |
+| Catalog | Provider services per category with data-driven price rules, immutable price versions, publish/archive, server-side price preview (ADR 0006) |
+| Storefront | Public page per provider with verified badge, service area, menu and "from" prices; former addresses keep working |
+| Publish verified provider | `SupplyTests.Provider_onboards_is_verified_and_becomes_publicly_listed` (API) and the journey in `tests/E2E/specs/supply.spec.ts` (browser) |
 
-3 Discovery, 4 Transactions, 5 Requests, 6 Operations, 7 Pilot.
+Also delivered: category inventory counts on the home page, admin provider search,
+migration `SupplyServicesAndOnboarding`, sample service menus for the three sample providers.
+
+Test counts on 2026-11-30: 45 unit, 72 integration, 73 web unit, 60 end-to-end
+(30 scenarios on desktop and mobile).
+
+### Moved or not built
+
+- Payout onboarding and availability (onboarding step 5 in the blueprint) move to Sprint 4
+  with payments and slots. Until then nothing can be booked or paid.
+- Logo and photo uploads need object storage, type/size checks and malware scanning; not built.
+- Geocoding uses a sandbox list of 17 Irving and nearby Dallas-Fort Worth ZIP codes.
+- Storefront QR code and "preview before publishing" are not built; the owner sees the
+  storefront once the business is active.
+- A service stays on the category schema version it was created with; moving services to a
+  newer schema version is not built.
+- End-to-end tests add providers to the development database on every run; there is no
+  reset script yet.
+
+## Sprint 3: Discovery — next
+
+Location, filters, pricing, comparison. Acceptance: same scope and totals.
+Before starting, re-run the checks in the README ("Check everything").
+
+## Sprints 4-7 — not started
+
+4 Transactions, 5 Requests, 6 Operations, 7 Pilot.
 
 ## Open decisions (founder)
 

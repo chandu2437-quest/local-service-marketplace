@@ -1,5 +1,6 @@
 using Marketplace.Modules.Providers.DataAccess;
 using Marketplace.Modules.Providers.Endpoints;
+using Marketplace.Modules.Providers.ExternalServices;
 using Marketplace.Modules.Providers.Managers;
 using Marketplace.Modules.Providers.Seeding;
 using Marketplace.SharedKernel;
@@ -23,6 +24,10 @@ public sealed class ProvidersModule : IModule
         services.AddScoped<MembershipManager>();
         services.AddScoped<IMembershipManager>(provider => provider.GetRequiredService<MembershipManager>());
         services.AddScoped<IMembershipReader>(provider => provider.GetRequiredService<MembershipManager>());
+        services.AddScoped<ProviderOnboardingManager>();
+        services.AddScoped<IProviderOnboardingManager>(provider => provider.GetRequiredService<ProviderOnboardingManager>());
+        services.AddScoped<IProviderDirectory, ProviderDirectory>();
+        services.AddSingleton<IGeocoder, SandboxGeocoder>();
         services.AddScoped<ISeedContributor, ProvidersSeeder>();
     }
 

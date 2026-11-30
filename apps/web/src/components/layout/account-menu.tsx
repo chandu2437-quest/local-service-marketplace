@@ -18,11 +18,14 @@ export async function AccountMenu() {
   return (
     <div className="flex items-center gap-1">
       {isPlatformStaff(user) ? (
-        <Link href="/admin" className={buttonClass("ghost", "hidden md:inline-flex")}>
+        <Link href="/admin" className={buttonClass("ghost", "max-md:hidden")}>
           Admin
         </Link>
       ) : null}
-      <Link href="/account" className={buttonClass("ghost", "max-w-40 md:max-w-56")}>
+      {/* On small screens the account lives in the bottom navigation, keeping the header from overflowing.
+          "max-md:hidden" rather than "hidden md:inline-flex": the button style already sets inline-flex,
+          which overrides a plain "hidden". */}
+      <Link href="/account" className={buttonClass("ghost", "max-w-56 max-md:hidden")}>
         <span className="truncate">{user.displayName}</span>
       </Link>
       <form action={signOut}>

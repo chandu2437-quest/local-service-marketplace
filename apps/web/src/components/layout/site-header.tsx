@@ -14,7 +14,7 @@ export function SiteHeader() {
           <span>Local Services</span>
         </Link>
         <nav aria-label="Account" className="flex items-center gap-1">
-          <Link href="/business" className={buttonClass("ghost", "hidden md:inline-flex")}>
+          <Link href="/business" className={buttonClass("ghost", "max-md:hidden")}>
             List your business
           </Link>
           <Suspense fallback={<AccountMenuFallback />}>

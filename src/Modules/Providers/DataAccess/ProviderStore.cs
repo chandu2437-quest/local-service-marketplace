@@ -12,9 +12,18 @@ public interface IProviderStore
     Task<ProviderType?> FindTypeAsync(string key, CancellationToken cancellationToken);
     Task<ProviderPublicProfile?> FindPublicProfileAsync(string slug, CancellationToken cancellationToken);
     Task<Provider?> FindAsync(Guid id, CancellationToken cancellationToken);
-    Task<ProviderVerification?> FindVerificationAsync(Guid providerId, CancellationToken cancellationToken);
+    /// <param name="tracked">True when the row will be changed and saved.</param>
+    Task<ProviderVerification?> FindVerificationAsync(Guid providerId, CancellationToken cancellationToken, bool tracked = false);
+    Task<ProviderLocation?> FindPrimaryLocationAsync(Guid providerId, CancellationToken cancellationToken);
+    void AddLocation(ProviderLocation location);
+    Task<Provider?> FindBySlugAsync(string slug, CancellationToken cancellationToken);
+    /// <summary>The provider that used this storefront address before, if any.</summary>
+    Task<ProviderSlugHistory?> FindSlugHistoryAsync(string slug, CancellationToken cancellationToken);
+    void AddSlugHistory(ProviderSlugHistory history);
+    void RemoveSlugHistory(ProviderSlugHistory history);
+    Task<IReadOnlySet<Guid>> FilterActiveAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
     Task<IReadOnlyList<Provider>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
-    Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, int limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, string? search, int limit, CancellationToken cancellationToken);
     Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken);
     void Add(Provider provider, ProviderVerification verification, Membership ownerMembership);
     void SetOriginalRowVersion(Provider provider, byte[] rowVersion);
@@ -46,7 +55,16 @@ internal sealed class ProviderStore(IMarketplaceDb db) : IProviderStore
             where provider.Slug == slug && provider.Status == ProviderStatus.Active
             select new { provider.Id, provider.Slug, provider.DisplayName, provider.About, provider.TypeKey, TypeName = type.Name }
         ).FirstOrDefaultAsync(cancellationToken);
-        if (row is null) return null;
+        if (row is null)
+        {
+            // An old storefront address: answer with the provider's current profile so links keep working.
+            var current = await (
+                from history in db.Set<ProviderSlugHistory>()
+                join provider in db.Set<Provider>() on history.ProviderId equals provider.Id
+                where history.Slug == slug && provider.Status == ProviderStatus.Active
+                select provider.Slug).FirstOrDefaultAsync(cancellationToken);
+            return current is null ? null : await FindPublicProfileAsync(current, cancellationToken);
+        }
 
         // Only the approved flag crosses the privacy boundary, never the verification details.
         var isVerified = await db.Set<ProviderVerification>().IgnoreQueryFilters().AsNoTracking()
@@ -63,26 +81,51 @@ internal sealed class ProviderStore(IMarketplaceDb db) : IProviderStore
     public Task<Provider?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         db.Set<Provider>().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
-    public Task<ProviderVerification?> FindVerificationAsync(Guid providerId, CancellationToken cancellationToken) =>
-        db.Set<ProviderVerification>().AsNoTracking().FirstOrDefaultAsync(v => v.ProviderId == providerId, cancellationToken);
+    public Task<ProviderVerification?> FindVerificationAsync(Guid providerId, CancellationToken cancellationToken, bool tracked = false)
+    {
+        var query = db.Set<ProviderVerification>().Where(v => v.ProviderId == providerId);
+        return (tracked ? query : query.AsNoTracking()).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<ProviderLocation?> FindPrimaryLocationAsync(Guid providerId, CancellationToken cancellationToken) =>
+        db.Set<ProviderLocation>().Where(l => l.ProviderId == providerId).OrderByDescending(l => l.IsPrimary).FirstOrDefaultAsync(cancellationToken);
+
+    public void AddLocation(ProviderLocation location) => db.Set<ProviderLocation>().Add(location);
+
+    public Task<Provider?> FindBySlugAsync(string slug, CancellationToken cancellationToken) =>
+        db.Set<Provider>().AsNoTracking().FirstOrDefaultAsync(p => p.Slug == slug, cancellationToken);
+
+    public Task<ProviderSlugHistory?> FindSlugHistoryAsync(string slug, CancellationToken cancellationToken) =>
+        db.Set<ProviderSlugHistory>().FirstOrDefaultAsync(h => h.Slug == slug, cancellationToken);
+
+    public void AddSlugHistory(ProviderSlugHistory history) => db.Set<ProviderSlugHistory>().Add(history);
+
+    public void RemoveSlugHistory(ProviderSlugHistory history) => db.Set<ProviderSlugHistory>().Remove(history);
+
+    public async Task<IReadOnlySet<Guid>> FilterActiveAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        (await db.Set<Provider>().Where(p => ids.Contains(p.Id) && p.Status == ProviderStatus.Active)
+            .Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
 
     public async Task<IReadOnlyList<Provider>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         await db.Set<Provider>().AsNoTracking().Where(p => ids.Contains(p.Id)).OrderBy(p => p.DisplayName).ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, int limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, string? search, int limit, CancellationToken cancellationToken)
     {
+        var term = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var query =
             from provider in db.Set<Provider>().AsNoTracking()
             join verification in db.Set<ProviderVerification>() on provider.Id equals verification.ProviderId
-            where status == null || provider.Status == status
+            where (status == null || provider.Status == status)
+                  && (term == null || provider.DisplayName.Contains(term) || provider.Slug.Contains(term))
             orderby provider.CreatedAtUtc descending
             select new ProviderAdminSummary(provider.Id, provider.Slug, provider.DisplayName, provider.TypeKey,
                 provider.Status, verification.Status, provider.CreatedAtUtc);
         return await query.Take(limit).ToListAsync(cancellationToken);
     }
 
-    public Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken) =>
-        db.Set<Provider>().AnyAsync(p => p.Slug == slug, cancellationToken);
+    public async Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken) =>
+        await db.Set<Provider>().AnyAsync(p => p.Slug == slug, cancellationToken)
+        || await db.Set<ProviderSlugHistory>().AnyAsync(h => h.Slug == slug, cancellationToken);
 
     public void Add(Provider provider, ProviderVerification verification, Membership ownerMembership)
     {

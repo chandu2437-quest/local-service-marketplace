@@ -17,7 +17,7 @@ public interface IProviderManager
     Task<ProviderWorkspace> CreateAsync(NewProvider input, CancellationToken cancellationToken);
     Task<ProviderWorkspace> GetWorkspaceAsync(Guid providerId, CancellationToken cancellationToken);
     Task<ProviderWorkspace> UpdateProfileAsync(Guid providerId, ProviderProfileChanges changes, CancellationToken cancellationToken);
-    Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, int? limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, string? search, int? limit, CancellationToken cancellationToken);
 }
 
 internal sealed class ProviderManager(
@@ -115,11 +115,12 @@ internal sealed class ProviderManager(
         return ToWorkspace(provider, await store.FindVerificationAsync(providerId, cancellationToken));
     }
 
-    public async Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, int? limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, string? search, int? limit, CancellationToken cancellationToken)
     {
         if (actor.PlatformRole is not (PlatformRole.Admin or PlatformRole.Support)) throw Errors.Forbidden();
         if (status is not null && !Enum.IsDefined(status.Value)) throw Errors.Invalid("status", "Unknown status.");
-        return await store.ListForAdminAsync(status, Math.Clamp(limit ?? 50, 1, 200), cancellationToken);
+        if (search is { Length: > 100 }) throw Errors.Invalid("search", "Must be 100 characters or fewer.");
+        return await store.ListForAdminAsync(status, search, Math.Clamp(limit ?? 50, 1, 200), cancellationToken);
     }
 
     private Guid RequireUser() => actor.UserId ?? throw Errors.Unauthenticated();

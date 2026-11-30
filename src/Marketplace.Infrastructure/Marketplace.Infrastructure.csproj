@@ -5,6 +5,7 @@
     <ProjectReference Include="..\Modules\Identity\Marketplace.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\Providers\Marketplace.Modules.Providers.csproj" />
     <ProjectReference Include="..\Modules\Catalog\Marketplace.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\Pricing\Marketplace.Modules.Pricing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />

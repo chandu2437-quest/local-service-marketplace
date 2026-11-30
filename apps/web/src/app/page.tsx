@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Category } from "@/business-objects/catalog";
+import { providerCountLabel } from "@/business-objects/provider";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
@@ -90,6 +91,7 @@ function CategoryCard({ category }: { category: Category }) {
         {comingSoon ? <StatusBadge status="ComingSoon" /> : null}
       </div>
       <p className="text-sm text-muted">{category.description}</p>
+      {comingSoon ? null : <p className="mt-auto pt-1 text-sm font-medium">{providerCountLabel(category.activeProviderCount)}</p>}
     </Card>
   );
 }

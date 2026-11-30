@@ -52,6 +52,13 @@ internal static class ProblemDefaults
                 >= 500 => ErrorCodes.Unexpected,
                 _ => ErrorCodes.Validation,
             };
+        // Framework responses (for example a failed role policy) carry no explanation of their own.
+        problem.Detail ??= problem.Status switch
+        {
+            401 => "Sign in to continue.",
+            403 => "You do not have permission to do this.",
+            _ => null,
+        };
         problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
     }
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { roleLabel } from "@/business-objects/user";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
@@ -38,26 +40,36 @@ async function Businesses() {
     return (
       <EmptyState
         title="You don't have a business here yet"
-        description="Creating a storefront opens with provider onboarding in the next release. It will be free for individuals and companies."
+        description="Create a free storefront, add your services and prices, and send it for review. It is free for individuals and companies."
+        action={<ButtonLink href="/business/new">Create a business</ButtonLink>}
       />
     );
 
   return (
-    <ul className="grid gap-4 md:grid-cols-2">
-      {providers.map((provider) => (
-        <li key={provider.id}>
-          <Card className="flex h-full flex-col gap-2">
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="text-base font-semibold">{provider.displayName}</h2>
-              <StatusBadge status={provider.status} />
-            </div>
-            <p className="text-sm text-muted">
-              {provider.myRole ? `Your role: ${roleLabel(provider.myRole)}` : null}
-            </p>
-            <p className="break-all text-sm text-muted">Storefront address: /provider/{provider.slug}</p>
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="grid gap-4 md:grid-cols-2">
+        {providers.map((provider) => (
+          <li key={provider.id}>
+            <Card className="flex h-full flex-col gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="text-base font-semibold">
+                  <Link href={`/business/${provider.id}`} className="inline-flex min-h-11 items-center text-primary underline">
+                    {provider.displayName}
+                  </Link>
+                </h2>
+                <StatusBadge status={provider.status} />
+              </div>
+              <p className="text-sm text-muted">{provider.myRole ? `Your role: ${roleLabel(provider.myRole)}` : null}</p>
+              <p className="break-all text-sm text-muted">Storefront address: /provider/{provider.slug}</p>
+            </Card>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6">
+        <ButtonLink href="/business/new" variant="secondary">
+          Create a business
+        </ButtonLink>
+      </div>
+    </>
   );
 }

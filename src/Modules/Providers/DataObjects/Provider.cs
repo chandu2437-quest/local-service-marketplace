@@ -78,6 +78,26 @@ public sealed class Membership : ITenantPrivate
     public DateTimeOffset CreatedAtUtc { get; set; }
 }
 
+/// <summary>A storefront address a provider used before, kept so old links keep working.</summary>
+public sealed class ProviderSlugHistory : ITenantScoped
+{
+    public string Slug { get; set; } = "";
+    public Guid ProviderId { get; set; }
+    public DateTimeOffset RetiredAtUtc { get; set; }
+}
+
+internal sealed class ProviderSlugHistoryConfiguration : IEntityTypeConfiguration<ProviderSlugHistory>
+{
+    public void Configure(EntityTypeBuilder<ProviderSlugHistory> builder)
+    {
+        builder.ToTable("ProviderSlugHistory", "providers");
+        builder.HasKey(h => h.Slug);
+        builder.Property(h => h.Slug).HasMaxLength(Slug.MaxLength);
+        builder.HasIndex(h => h.ProviderId);
+        builder.HasOne<Provider>().WithMany().HasForeignKey(h => h.ProviderId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class ProviderTypeDefinitionConfiguration : IEntityTypeConfiguration<ProviderTypeDefinition>
 {
     public void Configure(EntityTypeBuilder<ProviderTypeDefinition> builder)

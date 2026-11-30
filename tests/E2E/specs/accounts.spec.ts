@@ -72,14 +72,16 @@ test("turning on two-step sign-in then requires a code at every sign-in", async 
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page.getByRole("status").filter({ hasText: "Two-step sign-in is on." })).toBeVisible();
 
-  // Password alone now leads to the code step.
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByLabel("Authenticator code")).toBeVisible();
-  await page.getByLabel("Password").fill(password);
-  await page.getByLabel("Authenticator code").fill(authenticatorCode(key));
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  // Password alone now leads to the code step. Next.js keeps the registration page mounted but
+  // hidden, with its own Email and Password fields, so look inside the form that is on screen.
+  const signInForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Sign in", exact: true }) });
+  await signInForm.getByLabel("Email").fill(email);
+  await signInForm.getByLabel("Password").fill(password);
+  await signInForm.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(signInForm.getByLabel("Authenticator code")).toBeVisible();
+  await signInForm.getByLabel("Password").fill(password);
+  await signInForm.getByLabel("Authenticator code").fill(authenticatorCode(key));
+  await signInForm.getByRole("button", { name: "Sign in", exact: true }).click();
 
   await expect(page).toHaveURL("/account");
   await expect(page.getByText("Two-step sign-in is on for this session.")).toBeVisible();

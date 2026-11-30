@@ -17,7 +17,11 @@ public sealed record ServiceSchemaInfo(Guid Id, int Version, string PricingModel
 
 public sealed record CategorySummary(
     Guid Id, Guid? ParentId, string Slug, string Name, string Description, CategoryStatus Status,
-    IReadOnlyList<string> Synonyms, int? CurrentSchemaVersion, string? PricingModelKey);
+    IReadOnlyList<string> Synonyms, int? CurrentSchemaVersion, string? PricingModelKey)
+{
+    /// <summary>Publicly visible providers with a published service in this category.</summary>
+    public int ActiveProviderCount { get; init; }
+}
 
 public sealed record CategoryDetails(CategorySummary Category, ServiceSchemaInfo? CurrentSchema);
 

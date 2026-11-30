@@ -21,3 +21,7 @@
 - Sign-in: ASP.NET Core Identity inside the Identity module only (`Auth:LocalIdentityEnabled`).
   Keep `Account` (credentials) separate from `User` so Okta can replace it (ADR 0004).
 - End-to-end tests must not fail sign-in repeatedly on shared sample accounts (lockout).
+- Prices: `PriceRules` data evaluated only by `IPricingManager`; never compute a price anywhere
+  else, and never edit a price version in place (ADR 0006).
+- Cross-module calls go through small read-only contracts in `SharedKernel/ModuleContracts`;
+  keep their implementations free of other modules' contracts to avoid dependency cycles.

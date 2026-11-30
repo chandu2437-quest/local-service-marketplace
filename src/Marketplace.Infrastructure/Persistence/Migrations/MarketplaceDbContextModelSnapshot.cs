@@ -184,6 +184,102 @@ namespace Marketplace.Infrastructure.Persistence.Migrations
                     b.ToTable("PricingModels", "catalog");
                 });
 
+            modelBuilder.Entity("Marketplace.Modules.Catalog.DataObjects.Service", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("CurrentPriceVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SchemaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchemaId");
+
+                    b.HasIndex("CategoryId", "Status");
+
+                    b.HasIndex("ProviderId", "CategoryId", "Status");
+
+                    b.ToTable("Services", "catalog");
+                });
+
+            modelBuilder.Entity("Marketplace.Modules.Catalog.DataObjects.ServicePriceVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nchar(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("EffectiveAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RulesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ServicePriceVersions", "catalog");
+                });
+
             modelBuilder.Entity("Marketplace.Modules.Catalog.DataObjects.ServiceSchema", b =>
                 {
                     b.Property<Guid>("Id")
@@ -473,6 +569,25 @@ namespace Marketplace.Infrastructure.Persistence.Migrations
                     b.ToTable("ProviderLocations", "providers");
                 });
 
+            modelBuilder.Entity("Marketplace.Modules.Providers.DataObjects.ProviderSlugHistory", b =>
+                {
+                    b.Property<string>("Slug")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RetiredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Slug");
+
+                    b.HasIndex("ProviderId");
+
+                    b.ToTable("ProviderSlugHistory", "providers");
+                });
+
             modelBuilder.Entity("Marketplace.Modules.Providers.DataObjects.ProviderTypeDefinition", b =>
                 {
                     b.Property<string>("Key")
@@ -624,6 +739,30 @@ namespace Marketplace.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Marketplace.Modules.Catalog.DataObjects.Service", b =>
+                {
+                    b.HasOne("Marketplace.Modules.Catalog.DataObjects.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Marketplace.Modules.Catalog.DataObjects.ServiceSchema", null)
+                        .WithMany()
+                        .HasForeignKey("SchemaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Marketplace.Modules.Catalog.DataObjects.ServicePriceVersion", b =>
+                {
+                    b.HasOne("Marketplace.Modules.Catalog.DataObjects.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Marketplace.Modules.Catalog.DataObjects.ServiceSchema", b =>
                 {
                     b.HasOne("Marketplace.Modules.Catalog.DataObjects.Category", null)
@@ -664,6 +803,15 @@ namespace Marketplace.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Marketplace.Modules.Providers.DataObjects.ProviderLocation", b =>
+                {
+                    b.HasOne("Marketplace.Modules.Providers.DataObjects.Provider", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Marketplace.Modules.Providers.DataObjects.ProviderSlugHistory", b =>
                 {
                     b.HasOne("Marketplace.Modules.Providers.DataObjects.Provider", null)
                         .WithMany()

@@ -35,6 +35,25 @@ public sealed record ProviderPublicProfile(
     Guid Id, string Slug, string DisplayName, string? About, string TypeKey, string TypeName,
     bool IsVerified, IReadOnlyList<ServiceArea> ServiceAreas);
 
+/// <summary>One step of provider onboarding and whether it is done.</summary>
+public sealed record OnboardingStep(string Key, string Title, bool Done);
+
+/// <summary>Where a provider stands on the way to a public, verified listing.</summary>
+public sealed record ProviderOnboarding(
+    Guid ProviderId, ProviderStatus Status, VerificationStatus VerificationStatus, string? ReviewReason,
+    IReadOnlyList<OnboardingStep> Steps, ServiceArea? ServiceArea)
+{
+    public bool IsComplete => Steps.All(step => step.Done);
+    /// <summary>Complete, and not already waiting for or past review.</summary>
+    public bool CanSubmit => IsComplete && Status == ProviderStatus.Draft;
+}
+
+public sealed record VerificationSubmission(string? LegalName, string? LicenseNumber, string? InsuranceReference);
+
+public sealed record ServiceAreaChange(string? PostalCode, int ServiceRadiusKm);
+
+public enum ReviewDecision { Approve, Reject }
+
 public sealed record ProviderSummary(
     Guid Id, string Slug, string DisplayName, string TypeKey, ProviderStatus Status, ProviderRole? MyRole);
 
@@ -61,6 +80,19 @@ public static class ProviderRules
 {
     public const int MaxNameLength = 120;
     public const int MaxAboutLength = 2000;
+    public const int MinServiceRadiusKm = 1;
+    public const int MaxServiceRadiusKm = 80;
+    public const string OnboardingIncompleteCode = "provider.onboarding_incomplete";
+
+    /// <summary>The onboarding checklist. Adding a requirement here updates the API and the UI together.</summary>
+    public static IReadOnlyList<OnboardingStep> OnboardingSteps(
+        string? about, bool hasServiceArea, string? legalName, int publishedServices) =>
+    [
+        new("profile", "Describe your business", !string.IsNullOrWhiteSpace(about)),
+        new("serviceArea", "Set your service area", hasServiceArea),
+        new("verification", "Add verification details", !string.IsNullOrWhiteSpace(legalName)),
+        new("services", "Publish your first service", publishedServices > 0),
+    ];
 
     public static void ValidateProfile(ValidationErrors errors, string? displayName, string? about, string? timeZoneId)
     {

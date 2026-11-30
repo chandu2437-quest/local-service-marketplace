@@ -12,3 +12,19 @@ export function LoadingRegion({ label, children }: { label: string; children: Re
     </div>
   );
 }
+
+/** Stand-in for a whole page (title, intro and content) while its data loads. */
+export function PageSkeleton({ label }: { label: string }) {
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-8 md:py-12">
+      <LoadingRegion label={label}>
+        <Skeleton className="h-8 w-56 max-w-full" />
+        <Skeleton className="mt-3 h-4 w-80 max-w-full" />
+        <div className="mt-8 grid gap-4">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      </LoadingRegion>
+    </div>
+  );
+}
