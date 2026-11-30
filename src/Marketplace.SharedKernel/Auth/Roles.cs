@@ -26,3 +26,9 @@ public static class Policies
     /// <summary>Admin only; requires MFA when <c>Auth:RequireAdminMfa</c> is on.</summary>
     public const string PlatformAdmin = "platform-admin";
 }
+
+public static class RateLimitPolicies
+{
+    /// <summary>Stricter limit applied to sign-in endpoints.</summary>
+    public const string Auth = "auth";
+}

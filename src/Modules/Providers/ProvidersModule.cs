@@ -1,4 +1,10 @@
+using Marketplace.Modules.Providers.DataAccess;
+using Marketplace.Modules.Providers.Endpoints;
+using Marketplace.Modules.Providers.Managers;
+using Marketplace.Modules.Providers.Seeding;
 using Marketplace.SharedKernel;
+using Marketplace.SharedKernel.ModuleContracts;
+using Marketplace.SharedKernel.Seeding;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,17 +16,18 @@ public sealed class ProvidersModule : IModule
 {
     public string Name => "Providers";
 
-    /// <summary>Register this module's managers, data access, external services and options.</summary>
     public void AddServices(IServiceCollection services)
     {
+        services.AddScoped<IProviderStore, ProviderStore>();
+        services.AddScoped<IProviderManager, ProviderManager>();
+        services.AddScoped<MembershipManager>();
+        services.AddScoped<IMembershipManager>(provider => provider.GetRequiredService<MembershipManager>());
+        services.AddScoped<IMembershipReader>(provider => provider.GetRequiredService<MembershipManager>());
+        services.AddScoped<ISeedContributor, ProvidersSeeder>();
     }
 
-    /// <summary>Apply the EF Core mappings of this module's data objects.</summary>
     public void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ProvidersModule).Assembly);
 
-    /// <summary>Map this module's HTTP endpoints.</summary>
-    public void MapEndpoints(IEndpointRouteBuilder endpoints)
-    {
-    }
+    public void MapEndpoints(IEndpointRouteBuilder endpoints) => ProviderEndpoints.Map(endpoints);
 }

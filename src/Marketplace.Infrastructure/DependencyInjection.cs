@@ -1,5 +1,6 @@
 using Marketplace.Infrastructure.Configuration;
 using Marketplace.Infrastructure.Persistence;
+using Marketplace.SharedKernel.Auth;
 using Marketplace.SharedKernel.Configuration;
 using Marketplace.SharedKernel.Data;
 using Microsoft.EntityFrameworkCore;
@@ -10,11 +11,17 @@ namespace Marketplace.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers persistence and shared external-service adapters.</summary>
+    public const string ReadinessTag = "ready";
+
+    /// <summary>Registers persistence, the current actor and shared adapters.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.AddValidatedOptions<DatabaseOptions>(DatabaseOptions.Section);
+        services.AddSingleton<IValidateOptions<DatabaseOptions>, DatabaseOptionsValidator>();
         services.AddSingleton(TimeProvider.System);
+
+        services.AddScoped<ActorContext>();
+        services.AddScoped<ICurrentActor>(provider => provider.GetRequiredService<ActorContext>());
 
         services.AddDbContext<MarketplaceDbContext>((provider, builder) =>
         {
@@ -23,11 +30,14 @@ public static class DependencyInjection
             {
                 sql.UseNetTopologySuite();
                 sql.CommandTimeout(database.CommandTimeoutSeconds);
-                sql.EnableRetryOnFailure();
                 sql.MigrationsAssembly(typeof(MarketplaceDbContext).Assembly.FullName);
+                sql.MigrationsHistoryTable("__EFMigrationsHistory", "platform");
             });
         });
         services.AddScoped<IMarketplaceDb>(provider => provider.GetRequiredService<MarketplaceDbContext>());
+        services.AddScoped<IAuditLog, AuditLog>();
+        services.AddSingleton<DatabaseInitializer>();
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadinessTag]);
         return services;
     }
 }

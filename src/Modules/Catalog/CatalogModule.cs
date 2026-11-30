@@ -1,4 +1,9 @@
+using Marketplace.Modules.Catalog.DataAccess;
+using Marketplace.Modules.Catalog.Endpoints;
+using Marketplace.Modules.Catalog.Managers;
+using Marketplace.Modules.Catalog.Seeding;
 using Marketplace.SharedKernel;
+using Marketplace.SharedKernel.Seeding;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,17 +15,15 @@ public sealed class CatalogModule : IModule
 {
     public string Name => "Catalog";
 
-    /// <summary>Register this module's managers, data access, external services and options.</summary>
     public void AddServices(IServiceCollection services)
     {
+        services.AddScoped<ICatalogStore, CatalogStore>();
+        services.AddScoped<ICatalogManager, CatalogManager>();
+        services.AddScoped<ISeedContributor, CatalogSeeder>();
     }
 
-    /// <summary>Apply the EF Core mappings of this module's data objects.</summary>
     public void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogModule).Assembly);
 
-    /// <summary>Map this module's HTTP endpoints.</summary>
-    public void MapEndpoints(IEndpointRouteBuilder endpoints)
-    {
-    }
+    public void MapEndpoints(IEndpointRouteBuilder endpoints) => CatalogEndpoints.Map(endpoints);
 }

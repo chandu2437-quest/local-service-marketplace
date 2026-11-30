@@ -1,9 +1,15 @@
 namespace Marketplace.SharedKernel.Data;
 
+/// <summary>The tenant itself (a provider). Updates and deletes require membership.</summary>
+public interface ITenantRoot
+{
+    Guid Id { get; }
+}
+
 /// <summary>
-/// A row owned by one provider (tenant). Writes are rejected by the DbContext unless the
-/// current actor belongs to that provider (or is system/admin). Reads are unrestricted, so
-/// use this for data that is public once published (for example a service area).
+/// A row owned by one provider (tenant). Writes are rejected by the database context unless
+/// the current actor belongs to that provider (or is system/admin). Reads are unrestricted,
+/// so use this for data that is public once published (for example a service area).
 /// </summary>
 public interface ITenantScoped
 {
@@ -12,8 +18,8 @@ public interface ITenantScoped
 
 /// <summary>
 /// A tenant row that is also private: a global query filter hides it from every actor
-/// outside the provider. Public read models must opt out explicitly with
-/// <c>IgnoreQueryFilters()</c> and apply their own published-only predicate.
+/// outside the provider. Trusted lookups must opt out explicitly with
+/// <c>IgnoreQueryFilters()</c> and apply their own predicate.
 /// </summary>
 public interface ITenantPrivate : ITenantScoped;
 

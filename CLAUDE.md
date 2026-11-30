@@ -13,3 +13,11 @@
 - Work sprint by sprint (blueprint section 20); verify the previous sprint's acceptance
   criteria first and keep `docs/PROGRESS.md`, ADRs and tests current.
 - Seed data is fictional; partner integrations stay behind interfaces with sandbox adapters.
+- Tenant data: implement `ITenantScoped` (public read) or `ITenantPrivate` (private) on every
+  provider-owned entity; justify every `IgnoreQueryFilters()` in a comment (ADR 0005).
+- Managers report expected failures by throwing `Errors.*` (`MarketplaceException`).
+- After changing endpoints or contracts run `scripts/update-openapi.sh`.
+- Next.js keeps previous pages mounted but hidden; in Playwright use role queries, not `getByText`.
+- Sign-in: ASP.NET Core Identity inside the Identity module only (`Auth:LocalIdentityEnabled`).
+  Keep `Account` (credentials) separate from `User` so Okta can replace it (ADR 0004).
+- End-to-end tests must not fail sign-in repeatedly on shared sample accounts (lockout).

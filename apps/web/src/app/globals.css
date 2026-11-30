@@ -1,24 +1,41 @@
 @import "tailwindcss";
 
-/* Design tokens (blueprint section 18): neutral surfaces, teal primary, 8px spacing. */
+/* Design tokens (blueprint section 18): neutral surfaces, teal primary, 8px spacing.
+   Text/background pairs meet WCAG 2.2 AA contrast. */
 :root {
   --background: #ffffff;
-  --surface: #f6f7f8;
+  --surface: #f5f7f8;
+  --surface-strong: #e6eaed;
   --foreground: #16202a;
-  --muted: #55606b;
-  --border: #d9dee3;
+  --muted: #4d5965;
+  --border: #d5dbe0;
   --primary: #0f766e;
+  --primary-strong: #0b5c56;
   --primary-foreground: #ffffff;
+  --positive: #166534;
+  --positive-surface: #e8f6ec;
+  --attention: #8a4b08;
+  --attention-surface: #fdf3dc;
+  --critical: #b42318;
+  --critical-surface: #fdf0ee;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
   --color-primary-foreground: var(--primary-foreground);
+  --color-positive: var(--positive);
+  --color-positive-surface: var(--positive-surface);
+  --color-attention: var(--attention);
+  --color-attention-surface: var(--attention-surface);
+  --color-critical: var(--critical);
+  --color-critical-surface: var(--critical-surface);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -27,4 +44,17 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* A visible focus ring on every interactive element, for keyboard users. */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

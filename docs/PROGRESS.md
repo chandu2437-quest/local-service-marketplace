@@ -2,35 +2,52 @@
 
 Updated: 2026-11-30
 
-## Project structure (before Sprint 1) — done
+## Sprint 1: Foundation — complete
 
-- .NET 10 solution: API host, shared kernel, infrastructure, Identity/Providers/Catalog modules
-- Layered folders per module; dependency-injection composition root
-- Typed configuration with build-time and startup verification (API and web)
-- Next.js 16 app scaffold with mirrored folder layout
-- Local SQL Server via Docker compose (port 14333)
-- CI workflow, ADRs 0001-0003, layering guide
-- Tests: 5 unit, 3 integration (configuration verifier, host startup)
+Blueprint acceptance: *repo, CI, auth, roles, DB migrations, seed; tenant isolation tests.*
 
-## Sprint 1: Foundation — not started
+| Criterion | Evidence |
+|---|---|
+| Repo | Modular monolith with layered folders; ADRs 0001-0005 |
+| CI | `.github/workflows/ci.yml`: API build + tests, web lint/typecheck/tests/build, end-to-end |
+| Auth | ASP.NET Core Identity accounts (registration, password sign-in, lockout, authenticator MFA), API-issued JWTs, encrypted httpOnly web session; Okta switch is configuration |
+| Roles | Guest, consumer, provider Owner/Staff, Support, Admin (MFA-gated); roles stored in the database |
+| DB migrations | `InitialFoundation` (11 tables in `identity`, `providers`, `catalog`, `platform`; spatial index on service areas) and `LocalIdentityAccounts` (4 sign-in account tables) |
+| Seed | Reference data (provider types, pricing models) + sample data: 7 users with sign-in accounts, 3 providers, 5 categories; idempotent |
+| Tenant isolation tests | `tests/Integration/TenantIsolationTests.cs`, API level and database-context level |
 
-Acceptance: repo, CI, auth, roles, DB migrations, seed; tenant isolation tests.
+Also delivered: versioned category input schemas and pricing models as data, audit log,
+outbox table, ProblemDetails with stable codes, rate limiting, security headers, health
+checks, OpenAPI contract with drift check, generated TypeScript client, responsive web
+shell (home, sign-in, registration, account, two-step sign-in setup, businesses, admin)
+with loading, empty and error states.
 
-- [ ] Auth: OIDC JWT validation, sandbox issuer for local development
-- [ ] Roles: guest, consumer, provider owner/staff, admin, support
-- [ ] Entities and first migration: users, memberships, providers, locations, categories, service schemas, audit, outbox
-- [ ] Tenant isolation in the database context, with tests
-- [ ] Seed: two categories, three fictional providers
-- [ ] OpenAPI document and generated TypeScript client
-- [ ] Web shell: layout, navigation, sign-in, protected areas
+Test counts on 2026-11-30: 34 unit, 59 integration, 17 web unit, 36 end-to-end
+(18 scenarios on desktop and mobile, with axe accessibility checks).
 
-## Sprints 2-7 — not started
+### Known limits carried forward
 
-2 Supply, 3 Discovery, 4 Transactions, 5 Requests, 6 Operations, 7 Pilot. Verify the
-previous sprint's acceptance criteria before starting each.
+- Sign-in uses ASP.NET Core Identity. Email confirmation, password reset, turning MFA
+  off and refresh tokens are not built yet (ADR 0004); they need the email adapter.
+- Rate limiting keys on client address; behind the web server it must use the forwarded
+  address or the user before the pilot (ADR 0004).
+- Admin lists are capped (default 50, max 200) without cursor paging yet.
+- Members are added by the email of someone who has already signed in; email invitations
+  come with notifications (Sprint 5).
+- The outbox table exists; its dispatcher arrives with notifications (Sprint 5).
+- Home page category cards are not links until search exists (Sprint 3).
+
+## Sprint 2: Supply — next
+
+Onboarding, verification, catalog, storefront. Acceptance: publish a verified provider.
+Before starting, re-run the Sprint 1 checks in the README ("Check everything").
+
+## Sprints 3-7 — not started
+
+3 Discovery, 4 Transactions, 5 Requests, 6 Operations, 7 Pilot.
 
 ## Open decisions (founder)
 
-Brand, real identity provider, hosting domains (placeholders `marketplace.example` are in
+Brand, whether and when to move sign-in to Okta, hosting domains (placeholders `marketplace.example` are in
 the Staging and Production settings), commission, refund rules, tax responsibility,
 payment capture timing, verification vendor, utility partners.

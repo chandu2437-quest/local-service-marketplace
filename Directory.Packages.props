@@ -6,13 +6,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(DotNetLine)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(DotNetLine)" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(DotNetLine)" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(DotNetLine)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(DotNetLine)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(DotNetLine)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(DotNetLine)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" Version="$(DotNetLine)" />
-    <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="$(DotNetLine)" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="NetTopologySuite" Version="2.6.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
