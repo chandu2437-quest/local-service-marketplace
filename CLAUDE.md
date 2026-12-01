@@ -25,6 +25,7 @@
   else, and never edit a price version in place (ADR 0006).
 - Cross-module calls go through small read-only contracts in `SharedKernel/ModuleContracts`;
   keep their implementations free of other modules' contracts to avoid dependency cycles.
+- Deployment: `infra/azure/deploy.sh` (Staging preview, ADR 0007). Never print or commit secrets.
 - Email goes through `IEmailSender` only; the sandbox adapter stores messages (read them at
   `/dev/mailbox` or `GET /v1/dev/mailbox?to=` in Development). Never log codes or addresses.
 - Next.js streams page content after the static shell: in Playwright, wait for the content

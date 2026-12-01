@@ -24,9 +24,13 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
         services.AddSingleton(TimeProvider.System);
 
-        // Email: the sandbox adapter is the only one so far. A real provider registers here by Email:Provider.
+        // Email: the adapter is chosen by Email:Provider. The sandbox one stores messages locally.
         services.AddSingleton<SandboxEmailSender>();
-        services.AddSingleton<IEmailSender>(provider => provider.GetRequiredService<SandboxEmailSender>());
+        services.AddSingleton<AzureEmailSender>();
+        services.AddSingleton<IEmailSender>(provider =>
+            provider.GetRequiredService<IOptions<EmailOptions>>().Value.Provider == EmailOptions.AzureProvider
+                ? provider.GetRequiredService<AzureEmailSender>()
+                : provider.GetRequiredService<SandboxEmailSender>());
         services.AddSingleton<ISandboxMailbox>(provider => provider.GetRequiredService<SandboxEmailSender>());
 
         services.AddScoped<ActorContext>();

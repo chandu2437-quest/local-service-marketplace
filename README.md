@@ -61,6 +61,13 @@ export MARKETPLACE_TEST_SQL='Server=localhost,14333;User Id=sa;Password=Local_de
 | Migrate and seed sample data | `scripts/seed/seed.sh --demo` |
 | Regenerate the API contract and web types | `scripts/update-openapi.sh` |
 
+## Deploy the preview (Azure)
+
+`infra/azure/deploy.sh` creates or updates the Staging preview in resource group
+`marketplace-rg` and rolls out the current commit (needs `az login`). After signing up on
+the site, make yourself an admin with `infra/azure/deploy.sh grant-role you@example.com Admin`.
+See [ADR 0007](docs/adr/0007-azure-preview-deployment.md).
+
 ## Where things live
 
 ```
@@ -70,7 +77,7 @@ src/Marketplace.SharedKernel/  contracts shared by all modules
 src/Modules/<Module>/          one folder per business module
 src/Marketplace.Infrastructure/ database context, migrations, shared adapters
 tests/{Unit,Integration,E2E}/
-infra/                         local Docker dependencies
+infra/                         local Docker dependencies, Dockerfiles, Azure deploy script
 docs/                          ADRs, architecture notes, progress log, API docs
 ```
 

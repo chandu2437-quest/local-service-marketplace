@@ -53,6 +53,22 @@ public sealed class HostStartupTests
     }
 
     [Fact]
+    public void Azure_email_provider_requires_its_connection_string()
+    {
+        using var factory = Factory("Staging", ConnectionString, SigningKey, ("Email:Provider", "AzureCommunicationServices"));
+        Assert.Contains("Email:ConnectionString", StartupFailures(factory));
+    }
+
+    [Fact]
+    public async Task Production_starts_with_a_real_email_provider()
+    {
+        await using var factory = Factory("Production", ConnectionString, SigningKey,
+            ("Email:Provider", "AzureCommunicationServices"),
+            ("Email:ConnectionString", "endpoint=https://unused.communication.azure.test/;accesskey=dW51c2Vk"));
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync("/health/live")).StatusCode);
+    }
+
+    [Fact]
     public async Task Host_starts_outside_development_once_deploy_settings_are_supplied()
     {
         await using var factory = Factory("Staging", ConnectionString, SigningKey);

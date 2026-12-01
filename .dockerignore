@@ -1,0 +1,9 @@
+# Build context for infra/docker/api.Dockerfile is the repository root.
+.git
+**/bin
+**/obj
+**/node_modules
+apps
+tests
+docs
+infra

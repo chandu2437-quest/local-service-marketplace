@@ -83,10 +83,25 @@ Requested by the product owner: email confirmation and fuller two-step sign-in.
 - Sign-up and sign-in validation: guessable passwords refused, all problems reported at
   once, confirm password, show/hide, instant checks in the browser, clearer messages.
 
-Test counts on 2026-11-30: 84 unit, 85 integration, 108 web unit, 68 end-to-end.
+Test counts on 2026-11-30: 84 unit, 87 integration, 116 web unit, 68 end-to-end.
 
-Open: no real email provider (production refuses to start until one is configured),
-password reset, changing email, and a support process for people locked out of two-step.
+Open: password reset, changing email, and a support process for people locked out of
+two-step.
+
+### Preview deployment (2026-11-30)
+
+Requested by the product owner: deploy to Azure before a domain exists.
+
+- Staging preview on Azure App Service in `marketplace-rg` (West US 3), with the
+  fictional sample data: `infra/azure/deploy.sh`, `infra/docker/*.Dockerfile`, ADR 0007.
+- Real email through Azure Communication Services (`AzureEmailSender`), chosen by
+  `Email:Provider`; the sandbox adapter remains the local default.
+- `grant-platform-role EMAIL ROLE` command to appoint the first admin of a deployment.
+- Live at https://marketplace-web-066199d2.azurewebsites.net (checked: home, sign-in,
+  admin redirect, API closed to the public). Sign-up email delivery not yet tried.
+
+Open before real users: custom sender domain, managed identity and private endpoint for
+SQL, client address forwarding for rate limits, a Production deployment.
 
 ## Sprint 3: Discovery — next
 
