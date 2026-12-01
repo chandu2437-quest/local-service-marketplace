@@ -21,7 +21,9 @@ export default defineConfig({
   testDir: "./specs",
   fullyParallel: true,
   // The dev server compiles on demand and password hashing is deliberately slow.
-  workers: 4,
+  // CI runners are small: fewer workers and more time keep results independent of load.
+  workers: process.env.CI ? 2 : 4,
+  timeout: process.env.CI ? 60_000 : 30_000,
   expect: { timeout: 15_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

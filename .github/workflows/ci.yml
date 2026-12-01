@@ -59,8 +59,11 @@ jobs:
         working-directory: tests/E2E
       - run: npx playwright install --with-deps chromium
         working-directory: tests/E2E
+      # A production build of the web app: the dev server's on-demand compiling made runs flaky.
       - run: npx playwright test
         working-directory: tests/E2E
+        env:
+          E2E_WEB_PRODUCTION: "1"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
