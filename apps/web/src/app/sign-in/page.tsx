@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
-    <Page title="Sign in">
+    <Page icon="lock" tone="teal" title="Sign in">
       <Suspense
         fallback={
           <LoadingRegion label="Loading sign-in">

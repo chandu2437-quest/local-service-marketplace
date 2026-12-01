@@ -2,23 +2,56 @@ import { Suspense } from "react";
 import type { Category } from "@/business-objects/catalog";
 import { providerCountLabel } from "@/business-objects/provider";
 import { ButtonLink } from "@/components/ui/button";
+import { categoryIcon, categoryTone } from "@/business-objects/category-visuals";
 import { Card } from "@/components/ui/card";
+import { IconTile, type IconName, type Tone } from "@/components/ui/icons";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { listCategories } from "@/managers/catalog-manager";
 
+const heroIcons: { name: IconName; tone: Tone }[] = [
+  { name: "sparkles", tone: "teal" },
+  { name: "car", tone: "sky" },
+  { name: "wrench", tone: "amber" },
+  { name: "home", tone: "violet" },
+  { name: "bolt", tone: "rose" },
+  { name: "calendar", tone: "teal" },
+];
+
 export default function HomePage() {
   return (
     <>
-      <section className="border-b border-border bg-surface">
-        <div className="mx-auto w-full max-w-5xl px-4 py-10 md:py-16">
-          <p className="text-sm font-medium text-primary">Serving Irving, Texas</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">What do you need today?</h1>
-          <p className="mt-3 max-w-2xl text-muted">
-            Find local professionals, compare what is included and what it costs, and book without
-            switching websites.
-          </p>
+      <section className="relative overflow-hidden border-b border-border bg-linear-to-br from-accent-teal-surface via-background to-accent-sky-surface">
+        <div className="mx-auto grid w-full max-w-5xl items-center gap-8 px-4 py-10 md:grid-cols-[1fr_auto] md:py-16">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full bg-background/80 px-3 py-1 text-sm font-medium text-accent-teal shadow-sm">
+              <span aria-hidden="true" className="size-2 animate-glow rounded-full bg-primary" />
+              Serving Irving, Texas
+            </p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">
+              What do you need{" "}
+              <span className="bg-linear-to-r from-primary via-accent-sky to-accent-violet bg-clip-text text-transparent">today?</span>
+            </h1>
+            <p className="mt-3 max-w-2xl text-muted">
+              Find local professionals, compare what is included and what it costs, and book without
+              switching websites.
+            </p>
+          </div>
+          {/* Decorative: a small cluster of service icons, each drifting at its own pace. */}
+          <div aria-hidden="true" className="grid grid-cols-3 gap-3 justify-self-start md:justify-self-end">
+            {heroIcons.map((item, index) => (
+              <IconTile
+                key={item.name}
+                name={item.name}
+                tone={item.tone}
+                size="lg"
+                motion="float"
+                className={`shadow-sm ${index % 2 === 1 ? "mt-3" : ""}`}
+                delayMs={index * 450}
+              />
+            ))}
+          </div>
         </div>
       </section>
 
@@ -34,12 +67,15 @@ export default function HomePage() {
       </section>
 
       <section aria-labelledby="business-heading" className="mx-auto w-full max-w-5xl px-4 pb-12">
-        <Card className="flex flex-col gap-4 bg-surface md:flex-row md:items-center md:justify-between md:p-6">
-          <div>
-            <h2 id="business-heading" className="text-lg font-semibold">
-              Run a local business?
-            </h2>
-            <p className="mt-1 text-sm text-muted">A free storefront for individuals and companies. No fees for leads.</p>
+        <Card className="group flex flex-col gap-4 bg-linear-to-r from-accent-amber-surface/60 via-background to-accent-rose-surface/60 md:flex-row md:items-center md:justify-between md:p-6">
+          <div className="flex items-center gap-4">
+            <IconTile name="store" tone="amber" size="lg" motion="hover" />
+            <div>
+              <h2 id="business-heading" className="text-lg font-semibold">
+                Run a local business?
+              </h2>
+              <p className="mt-1 text-sm text-muted">A free storefront for individuals and companies. No fees for leads.</p>
+            </div>
           </div>
           <ButtonLink href="/business" className="self-start md:self-auto">
             List your business
@@ -73,25 +109,28 @@ async function Categories() {
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {all.map((category) => (
-        <li key={category.id}>
-          <CategoryCard category={category} />
+      {all.map((category, index) => (
+        <li key={category.id} className="animate-pop-in" style={{ animationDelay: `${index * 70}ms` }}>
+          <CategoryCard category={category} index={index} />
         </li>
       ))}
     </ul>
   );
 }
 
-function CategoryCard({ category }: { category: Category }) {
+function CategoryCard({ category, index }: { category: Category; index: number }) {
   const comingSoon = category.status === "ComingSoon";
   return (
-    <Card className={`flex h-full flex-col gap-2 ${comingSoon ? "bg-surface" : ""}`}>
+    <Card className={`group flex h-full flex-col gap-3 transition-transform duration-200 hover:-translate-y-0.5 ${comingSoon ? "bg-background/70" : ""}`}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-base font-semibold">{category.name}</h3>
+        <div className="flex items-center gap-3">
+          <IconTile name={categoryIcon(category.slug, category.name)} tone={categoryTone(index)} motion="hover" />
+          <h3 className="text-base font-semibold">{category.name}</h3>
+        </div>
         {comingSoon ? <StatusBadge status="ComingSoon" /> : null}
       </div>
       <p className="text-sm text-muted">{category.description}</p>
-      {comingSoon ? null : <p className="mt-auto pt-1 text-sm font-medium">{providerCountLabel(category.activeProviderCount)}</p>}
+      {comingSoon ? null : <p className="mt-auto pt-1 text-sm font-medium text-accent-teal">{providerCountLabel(category.activeProviderCount)}</p>}
     </Card>
   );
 }

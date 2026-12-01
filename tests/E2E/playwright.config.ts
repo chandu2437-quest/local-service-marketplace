@@ -26,7 +26,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: webUrl, trace: "retain-on-failure" },
+  // Decorative animations are switched off in tests, as they are for people who ask for
+  // reduced motion: results do not depend on animation timing.
+  use: { baseURL: webUrl, trace: "retain-on-failure", reducedMotion: "reduce" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },

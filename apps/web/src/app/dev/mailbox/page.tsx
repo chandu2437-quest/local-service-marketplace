@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Sandbox mailbox", robots: { index: f
 /** Local preview only: shows what the sandbox email adapter stored instead of sending. */
 export default function SandboxMailboxPage({ searchParams }: PageProps<"/dev/mailbox">) {
   return (
-    <Page title="Sandbox mailbox" intro="Emails in the local preview are stored here instead of being sent. Newest first.">
+    <Page icon="inbox" tone="sky" title="Sandbox mailbox" intro="Emails in the local preview are stored here instead of being sent. Newest first.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading emails">

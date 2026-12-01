@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Your recovery codes" };
 
 export default function RecoveryCodesPage() {
   return (
-    <Page title="Save your recovery codes" intro="Two-step sign-in is now on. These codes are the only way back in if you lose your second step.">
+    <Page icon="shield" tone="amber" title="Save your recovery codes" intro="Two-step sign-in is now on. These codes are the only way back in if you lose your second step.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading recovery codes">

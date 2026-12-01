@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Admin console" };
 
 export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
-    <Page title="Admin console" intro="Providers on the platform and their verification status.">
+    <Page icon="shield" tone="sky" title="Admin console" intro="Providers on the platform and their verification status.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading providers">

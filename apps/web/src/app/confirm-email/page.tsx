@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Confirm your email" };
 
 export default function ConfirmEmailPage({ searchParams }: PageProps<"/confirm-email">) {
   return (
-    <Page title="Confirm your email" intro="Enter the code we emailed you. This shows the address is yours before you can sign in.">
+    <Page icon="mail" tone="sky" title="Confirm your email" intro="Enter the code we emailed you. This shows the address is yours before you can sign in.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading form">

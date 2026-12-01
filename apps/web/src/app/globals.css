@@ -18,6 +18,20 @@
   --attention-surface: #fdf3dc;
   --critical: #b42318;
   --critical-surface: #fdf0ee;
+  --primary-2: #0e7490;
+
+  /* Accent pairs for icon tiles and highlights: a light surface and a text colour that
+     meets AA contrast on it. */
+  --accent-teal: #0b5c56;
+  --accent-teal-surface: #d5f5ee;
+  --accent-sky: #1d4ed8;
+  --accent-sky-surface: #dbeafe;
+  --accent-amber: #92400e;
+  --accent-amber-surface: #fdeeba;
+  --accent-violet: #5b21b6;
+  --accent-violet-surface: #ebe5ff;
+  --accent-rose: #be123c;
+  --accent-rose-surface: #ffe1e6;
 }
 
 @theme inline {
@@ -36,12 +50,62 @@
   --color-attention-surface: var(--attention-surface);
   --color-critical: var(--critical);
   --color-critical-surface: var(--critical-surface);
+  --color-primary-2: var(--primary-2);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-teal-surface: var(--accent-teal-surface);
+  --color-accent-sky: var(--accent-sky);
+  --color-accent-sky-surface: var(--accent-sky-surface);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-amber-surface: var(--accent-amber-surface);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-violet-surface: var(--accent-violet-surface);
+  --color-accent-rose: var(--accent-rose);
+  --color-accent-rose-surface: var(--accent-rose-surface);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Icon animations. All of them stop under prefers-reduced-motion (see below). */
+  --animate-float: float 5s ease-in-out infinite;
+  --animate-wiggle: wiggle 0.7s ease-in-out;
+  --animate-pop-in: pop-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-glow: glow 2.4s ease-in-out infinite;
+  --animate-drive: drive 0.9s ease-in-out;
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-6px) rotate(-2deg); }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    25% { transform: rotate(-10deg) scale(1.08); }
+    60% { transform: rotate(8deg) scale(1.08); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes glow {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.75; transform: scale(1.1); }
+  }
+  @keyframes drive {
+    0%, 100% { transform: translateX(0); }
+    40% { transform: translateX(5px); }
+    70% { transform: translateX(-2px); }
+  }
 }
 
 body {
-  background: var(--background);
+  /* A light, softly coloured page; cards and inputs stay white so content stands out. */
+  background:
+    radial-gradient(60rem 30rem at 0% 0%, #e2f7f2 0%, transparent 60%),
+    radial-gradient(50rem 28rem at 100% 10%, #e6edff 0%, transparent 60%),
+    radial-gradient(50rem 30rem at 50% 100%, #fff3e0 0%, transparent 60%),
+    #f7fafc;
+  /* Not fixed to the viewport: a fixed gradient repaints on every scroll frame. */
+  background-repeat: no-repeat;
+  background-color: #f7fafc;
+  min-height: 100%;
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
@@ -53,6 +117,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Decorative motion is switched off entirely, not just shortened. */
+  [class*="animate-"] {
+    animation: none !important;
+  }
+
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;

@@ -17,7 +17,7 @@ const path = "/account/security";
 
 export default function SecurityPage() {
   return (
-    <Page title="Two-step sign-in" intro="Protect your account with a second step after your password: a code from an authenticator app or from your email.">
+    <Page icon="shield" tone="violet" title="Two-step sign-in" intro="Protect your account with a second step after your password: a code from an authenticator app or from your email.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading security settings">

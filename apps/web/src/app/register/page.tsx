@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Create an account" };
 
 export default function RegisterPage({ searchParams }: PageProps<"/register">) {
   return (
-    <Page title="Create an account" intro="One account lets you book services and, if you run a business, list it.">
+    <Page icon="userPlus" tone="violet" title="Create an account" intro="One account lets you book services and, if you run a business, list it.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading form">

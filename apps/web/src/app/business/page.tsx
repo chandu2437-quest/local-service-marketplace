@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Your businesses" };
 
 export default function BusinessPage() {
   return (
-    <Page title="Your businesses" intro="Businesses you own or work for.">
+    <Page icon="store" tone="amber" title="Your businesses" intro="Businesses you own or work for.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading your businesses">

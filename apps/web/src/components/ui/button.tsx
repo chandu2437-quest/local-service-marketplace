@@ -10,7 +10,7 @@ const base =
   "disabled:cursor-not-allowed disabled:opacity-60";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary-strong",
+  primary: "bg-linear-to-r from-primary to-primary-2 text-primary-foreground shadow-sm hover:from-primary-strong hover:to-primary-strong",
   secondary: "border border-border bg-background text-foreground hover:bg-surface",
   ghost: "text-foreground hover:bg-surface",
 };

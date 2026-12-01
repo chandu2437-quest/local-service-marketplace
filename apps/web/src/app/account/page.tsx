@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Your account" };
 
 export default function AccountPage() {
   return (
-    <Page title="Your account">
+    <Page icon="user" tone="teal" title="Your account">
       <Suspense
         fallback={
           <LoadingRegion label="Loading your account">
