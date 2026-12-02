@@ -4,6 +4,8 @@
 #   infra/azure/deploy.sh                         create or update everything and roll out the current commit
 #   infra/azure/deploy.sh grant-role EMAIL ROLE   give a signed-up user a platform role (None|Support|Admin)
 #
+# GitHub runs this on every merge to main (.github/workflows/ci.yml, job "deploy").
+#
 # Needs: az (signed in), git, openssl, docker; grant-role also needs the .NET SDK and curl.
 # Everything lives in one resource group, so `az group delete -n marketplace-rg` removes
 # the whole deployment. Secrets are generated here, stored only as App Service settings
@@ -64,7 +66,7 @@ ACR_ID="$(az acr show -n "$ACR" --query id -o tsv)"
 ACR_SERVER="$(az acr show -n "$ACR" --query loginServer -o tsv)"
 PRINCIPAL="$(az identity show -g "$RG" -n "$IDENTITY" --query principalId -o tsv)"
 # Filtered by object id: looking a brand-new identity up by name can fail until the directory catches up.
-[ -n "$(az role assignment list --scope "$ACR_ID" --query "[?principalId=='${PRINCIPAL}' && roleDefinitionName=='AcrPull'] | [0].id" -o tsv)" ] ||
+[ -n "$(az role assignment list --scope "$ACR_ID" --query "[?principalId=='${PRINCIPAL}' && roleDefinitionName=='AcrPull'] | [0].id" -o tsv 2>/dev/null)" ] ||
   az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal --role AcrPull --scope "$ACR_ID" -o none
 
 IDENTITY_CLIENT="$(az identity show -g "$RG" -n "$IDENTITY" --query clientId -o tsv)"
@@ -85,7 +87,10 @@ DB_CONNECTION="Server=tcp:${SQL_SERVER}.database.windows.net,1433;Database=${SQL
 
 say "Email (Azure Communication Services, Azure-managed sender domain)"
 # Plain resource-manager calls, so the optional "communication" CLI extension is not needed.
-az provider register --namespace Microsoft.Communication --wait -o none
+# Registering a resource provider needs subscription rights; the deploy identity used by
+# GitHub only has the resource group, so this is skipped once it is registered.
+[ "$(az provider show -n Microsoft.Communication --query registrationState -o tsv 2>/dev/null)" = "Registered" ] ||
+  az provider register --namespace Microsoft.Communication --wait -o none || true
 COMMUNICATION="/subscriptions/$(az account show --query id -o tsv)/resourceGroups/${RG}/providers/Microsoft.Communication"
 EMAIL_DOMAIN_ID="${COMMUNICATION}/emailServices/${EMAIL_SERVICE}/domains/AzureManagedDomain"
 ACS_ID="${COMMUNICATION}/communicationServices/${ACS}"

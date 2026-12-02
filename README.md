@@ -61,11 +61,18 @@ export MARKETPLACE_TEST_SQL='Server=localhost,14333;User Id=sa;Password=Local_de
 | Migrate and seed sample data | `scripts/seed/seed.sh --demo` |
 | Regenerate the API contract and web types | `scripts/update-openapi.sh` |
 
-## Deploy the preview (Azure)
+## How changes reach the preview
 
-`infra/azure/deploy.sh` creates or updates the Staging preview in resource group
-`marketplace-rg` and rolls out the current commit (needs `az login`). After signing up on
-the site, make yourself an admin with `infra/azure/deploy.sh grant-role you@example.com Admin`.
+1. Work on a branch and open a pull request into `main`; do not push to `main` directly.
+2. Merge only when CI (API, web and end-to-end jobs) is green. GitHub does not enforce
+   either rule yet: branch protection on a private repository needs a paid GitHub plan.
+3. Merging deploys: the `deploy` job in `.github/workflows/ci.yml` runs
+   `infra/azure/deploy.sh`, which builds both images, pushes them and updates the Staging
+   preview in resource group `marketplace-rg`. GitHub signs in to Azure as the
+   `marketplace-deploy-id` identity, which trusts only this repository's `main` branch.
+
+The same script can be run by hand (needs `az login` and Docker). After signing up on the
+site, make yourself an admin with `infra/azure/deploy.sh grant-role you@example.com Admin`.
 See [ADR 0007](docs/adr/0007-azure-preview-deployment.md).
 
 ## Where things live
