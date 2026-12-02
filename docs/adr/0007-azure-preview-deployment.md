@@ -12,8 +12,12 @@ Status: accepted (2026-11-30)
   the API as containers, Azure SQL Database (Basic) and the email service.
   App Service was chosen because the subscription allows a single Container Apps
   environment and another project owns it.
-- Images are built from `infra/docker/*.Dockerfile` on the deploying machine, pushed to
-  the registry and pulled with a managed identity; the registry has no admin password.
+- Every merge to `main` deploys: after CI passes, a GitHub Actions job runs the script,
+  signed in to Azure through OpenID Connect as a managed identity (`marketplace-deploy-id`)
+  that trusts only this repository's `main` branch and is limited to the resource group.
+  No Azure password is stored in GitHub.
+- Images are built from `infra/docker/*.Dockerfile` by whoever runs the script (the GitHub
+  runner, or a developer's machine), pushed to the registry and pulled with a managed identity; the registry has no admin password.
 - The API accepts requests only from the web app's outbound addresses (access restriction).
 - The API migrates the database and loads the sample data when it starts
   (`Database:MigrateOnStartup`), which is safe while it runs as a single instance.
