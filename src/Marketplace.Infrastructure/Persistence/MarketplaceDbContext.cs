@@ -51,6 +51,8 @@ public sealed class MarketplaceDbContext(
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    public bool IsUniqueViolation(DbUpdateException exception) => SqlErrors.IsUniqueViolation(exception);
+
     private void EnforceTenantWrites()
     {
         if (actor.CanWriteAllTenants) return;

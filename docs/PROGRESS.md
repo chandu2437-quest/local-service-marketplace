@@ -138,14 +138,51 @@ Open: rating and availability filters (Sprints 6 and 4), requests for quote-only
 of a consumer's quotes, search performance testing (Sprint 7). Not yet deployed to the
 Azure preview.
 
-## Sprint 4: Transactions — next
+## Sprint 4: Transactions — complete
 
-Slots, holds, booking, payment sandbox. Acceptance: concurrent booking test.
+Blueprint acceptance: *slots, holds, booking, payment sandbox; concurrent booking test.*
+
+Before starting, Sprint 3's acceptance was re-verified: all unit, integration and
+end-to-end tests passed locally on the Sprint 3 commit (it had not been pushed, so CI had
+not run on it).
+
+| Acceptance | Evidence |
+|---|---|
+| Two concurrent users cannot reserve one slot | `BookingTests.Concurrent_holds_for_the_same_slot_give_it_to_exactly_one_person` (ten at once, one wins), `A_held_slot_cannot_be_taken_until_the_hold_expires` |
+| Consumer books without a duplicate booking or charge | `BookingTests.A_retried_booking_request_returns_the_same_booking_and_one_payment`, `Webhooks_are_verified_and_each_event_is_applied_once` |
+| Booking confirmed from a verified webhook, not the browser | `BookingTests.Consumer_holds_a_slot_books_pays_and_the_provider_carries_out_the_job`; e2e `a customer books a time, pays in the sandbox...` |
+| Hold expired before payment: no double booking, refund | `BookingTests.An_unpaid_booking_loses_its_slot_and_a_late_payment_is_refunded_when_someone_else_has_it` |
+| Slots from working hours, travel gap and time off | `ScheduleRulesTests`; `BookingTests.Working_hours_and_time_off_decide_what_is_offered` |
+| Only valid transitions by role and state | `BookingRulesTests`; `BookingTests.Bookings_are_visible_only_to...`, `Cancelling_*` |
+| Private address encrypted and withheld until confirmed | `AddressProtectorTests`; `BookingTests.The_service_address_is_stored_encrypted` |
+
+Delivered:
+
+- Bookings and Payments modules (ADR 0009). Migration `BookingsAndPayments`.
+- API: `GET /v1/services/{id}/slots`; `POST /v1/holds`, `DELETE /v1/holds/{id}`;
+  `POST, GET /v1/bookings`, `GET /v1/bookings/{id}`, `POST .../cancel`; provider calendar,
+  time off, job start and complete, payout onboarding; `POST /v1/webhooks/payments`; a
+  sandbox-only endpoint that plays the processor.
+- Web: checkout (time and address), sandbox payment page, booking page, "Your bookings",
+  and the provider's calendar page (online payments, upcoming jobs, working hours, time off).
+- New deploy-time secrets: `Payments:WebhookSecret`, `Bookings:AddressEncryptionKey`
+  (the deploy script generates and keeps both).
+
+Test counts on 2026-12-01: 137 unit, 119 integration, 136 web unit, 94 end-to-end.
+
+Open: a real payment processor (production refuses to start with the sandbox), payouts,
+partial refunds, disputes and reconciliation (Sprint 6), notifications from the outbox
+(Sprint 5), rescheduling, tax and fees, refund policy details (founder decisions). Not yet
+deployed to the Azure preview.
+
+## Sprint 5: Requests — next
+
+Matching, offers, notifications. Acceptance: only one accepted offer.
 Before starting, re-run the checks in the README ("Check everything").
 
-## Sprints 5-7 — not started
+## Sprints 6-7 — not started
 
-5 Requests, 6 Operations, 7 Pilot.
+6 Operations, 7 Pilot.
 
 ## Open decisions (founder)
 

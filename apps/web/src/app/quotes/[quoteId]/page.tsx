@@ -74,9 +74,12 @@ async function SavedQuote({ params }: PageProps<"/quotes/[quoteId]">) {
               {quote.taxAmount === null ? "Tax, if any, is added at checkout." : "Tax is included in the total."}
             </p>
           </PriceBreakdownTable>
-          <p className="text-sm text-muted">Online booking is coming soon. Keep this page&apos;s address to come back to your saved price.</p>
           <div className="flex flex-wrap gap-3">
-            {quote.isExpired ? <ButtonLink href={`/quote?service=${quote.serviceId}`}>Get a fresh price</ButtonLink> : null}
+            {quote.isExpired ? (
+              <ButtonLink href={`/quote?service=${quote.serviceId}`}>Get a fresh price</ButtonLink>
+            ) : (
+              <ButtonLink href={`/checkout/${quote.id}`}>Book this price</ButtonLink>
+            )}
             {storefront ? (
               <ButtonLink href={storefront} variant="secondary">
                 View storefront

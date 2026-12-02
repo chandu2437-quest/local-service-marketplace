@@ -24,7 +24,7 @@ internal sealed class ProviderDirectory(IProviderStore store) : IProviderDirecto
         store.FilterActiveAsync(providerIds, cancellationToken);
 
     private static ProviderRef? ToRef(Provider? p) =>
-        p is null ? null : new ProviderRef(p.Id, p.Slug, p.DisplayName, p.Status == ProviderStatus.Active);
+        p is null ? null : new ProviderRef(p.Id, p.Slug, p.DisplayName, p.Status == ProviderStatus.Active) { TimeZoneId = p.TimeZoneId };
 }
 
 /// <summary>Answers "who works here?" for discovery. Read-only and free of other module dependencies.</summary>

@@ -1,0 +1,42 @@
+import "server-only";
+import { connection } from "next/server";
+import { ApiError, marketplaceApi, unwrap } from "@/external-services/marketplace-api";
+import { requireAccessToken } from "@/managers/auth-manager";
+
+/** Start times a consumer can choose for a service, by the provider's local day. Public. */
+export async function getSlots(serviceId: string, from: string | undefined, days: number) {
+  await connection();
+  return unwrap(marketplaceApi().GET("/v1/services/{serviceId}/slots", { params: { path: { serviceId }, query: { from, days } } }));
+}
+
+/** A booking as the signed-in person may see it, or null when it is not theirs to see. */
+export async function getBooking(bookingId: string, returnTo: string) {
+  const token = await requireAccessToken(returnTo);
+  try {
+    return await unwrap(marketplaceApi(token).GET("/v1/bookings/{bookingId}", { params: { path: { bookingId } } }));
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+}
+
+export async function listMyBookings(returnTo: string) {
+  const token = await requireAccessToken(returnTo);
+  return unwrap(marketplaceApi(token).GET("/v1/bookings"));
+}
+
+/** A provider's jobs from yesterday onwards. */
+export async function listProviderBookings(providerId: string, returnTo: string) {
+  const token = await requireAccessToken(returnTo);
+  return unwrap(marketplaceApi(token).GET("/v1/provider/organizations/{providerId}/bookings", { params: { path: { providerId } } }));
+}
+
+export async function getProviderCalendar(providerId: string, returnTo: string) {
+  const token = await requireAccessToken(returnTo);
+  return unwrap(marketplaceApi(token).GET("/v1/provider/organizations/{providerId}/calendar", { params: { path: { providerId } } }));
+}
+
+export async function getPayoutAccount(providerId: string, returnTo: string) {
+  const token = await requireAccessToken(returnTo);
+  return unwrap(marketplaceApi(token).GET("/v1/provider/organizations/{providerId}/payouts", { params: { path: { providerId } } }));
+}

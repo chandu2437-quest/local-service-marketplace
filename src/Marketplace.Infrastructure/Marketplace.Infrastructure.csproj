@@ -7,6 +7,8 @@
     <ProjectReference Include="..\Modules\Catalog\Marketplace.Modules.Catalog.csproj" />
     <ProjectReference Include="..\Modules\Pricing\Marketplace.Modules.Pricing.csproj" />
     <ProjectReference Include="..\Modules\Discovery\Marketplace.Modules.Discovery.csproj" />
+    <ProjectReference Include="..\Modules\Payments\Marketplace.Modules.Payments.csproj" />
+    <ProjectReference Include="..\Modules\Bookings\Marketplace.Modules.Bookings.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Azure.Communication.Email" />

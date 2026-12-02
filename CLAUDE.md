@@ -25,6 +25,9 @@
   else, and never edit a price version in place (ADR 0006).
 - Consumer-facing totals come from `IServiceOfferManager` (search, compare, price page, quotes) so one
   scope always gives one total; quotes are immutable snapshots (ADR 0008).
+- Anything that takes or frees a provider's time runs inside a transaction holding
+  `IBookingStore.LockProviderAsync`; bookings are confirmed only by verified processor events;
+  never log or return a service address to a provider before confirmation (ADR 0009).
 - Cross-module calls go through small read-only contracts in `SharedKernel/ModuleContracts`;
   keep their implementations free of other modules' contracts to avoid dependency cycles.
 - Deployment: `infra/azure/deploy.sh` (Staging preview, ADR 0007). Never print or commit secrets.

@@ -13,7 +13,10 @@
   keyed by field: 401 `auth.unauthenticated`, 403 `auth.forbidden`,
   404 `resource.not_found`, 409 `resource.conflict` / `resource.stale_version`,
   422 `request.invalid`, 429 `request.rate_limited`; submitting an unfinished business
-  returns 409 `provider.onboarding_incomplete` with the open steps in `errors`.
+  returns 409 `provider.onboarding_incomplete` with the open steps in `errors`. Booking
+  conflicts are 409 with `booking.slot_unavailable`, `booking.hold_expired`,
+  `booking.quote_expired`, `booking.not_bookable` or `booking.invalid_transition`; a webhook
+  with a bad signature is 400 `payment.invalid_signature`.
 - Edits send the `rowVersion` last read; a stale one returns 409.
 - Authentication: `Authorization: Bearer <access token>`. Sign-in failures: 401
   `auth.invalid_credentials` (deliberately the same for unknown email, wrong password,
@@ -32,6 +35,11 @@
 | Providers | `GET /v1/providers/{slug}` (also answers a former address with the current profile), `/providers/{slug}/services`, `/provider-types` | Public; active providers only |
 | Discovery | `GET /v1/locations?query=`, `/search?q=`, `/services/search`, `/services/compare`, `/services/{serviceId}`; `POST /v1/services/{serviceId}/price` | Public; active providers and published services only |
 | Quotes | `POST /v1/quotes`; `GET /v1/quotes/{quoteId}` | Public to create; a signed-in consumer's quote is readable by them, the provider and staff |
+| Bookings | `GET /v1/services/{serviceId}/slots` | Public |
+| Bookings | `POST /v1/holds`, `DELETE /v1/holds/{holdId}`; `POST /v1/bookings` (needs `Idempotency-Key`), `GET /v1/bookings`, `/bookings/{bookingId}`, `POST /bookings/{bookingId}/cancel` | Signed in; a booking is visible to its consumer, the provider's members and staff |
+| Provider calendar | `GET, PUT /v1/provider/organizations/{providerId}/calendar`; `POST .../calendar/time-off`; `DELETE /v1/provider/time-off/{id}`; `GET .../bookings`; `POST /v1/provider/bookings/{bookingId}/start`, `/complete` | Member |
+| Payments | `GET /v1/provider/organizations/{providerId}/payouts`, `POST .../payouts/onboarding` | Member to view, Owner to start |
+| Payments | `POST /v1/webhooks/payments` (signed with `X-Payment-Signature`); `POST /v1/payments/sandbox/bookings/{bookingId}/simulate` (sandbox processor only) | Processor; the booking's consumer |
 | Identity | `GET /v1/me` | Signed in |
 | Provider portal | `GET, POST /v1/provider/organizations`; `GET, PUT /{providerId}`; `GET, POST /{providerId}/members`; `DELETE /{providerId}/members/{userId}` | Member (Owner to manage) |
 | Onboarding | `GET /v1/provider/organizations/{providerId}/onboarding`; `PUT .../service-area`, `.../verification`, `.../slug`; `POST .../submit` | Owner |

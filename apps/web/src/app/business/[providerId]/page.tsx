@@ -106,6 +106,16 @@ async function Dashboard({ params, searchParams }: PageProps<"/business/[provide
         </Card>
 
         <Card>
+          <h2 className="text-base font-semibold">Calendar and bookings</h2>
+          <p className="mt-2 text-sm text-muted">Your working hours, time off, upcoming jobs and online payments.</p>
+          <div className="mt-3">
+            <ButtonLink href={`/business/${providerId}/calendar`} variant="secondary">
+              Open calendar
+            </ButtonLink>
+          </div>
+        </Card>
+
+        <Card>
           <h2 className="text-base font-semibold">Services</h2>
           <p className="mt-2 text-sm text-muted">What you offer, how long it takes and what it costs.</p>
           <div className="mt-3">

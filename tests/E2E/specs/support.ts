@@ -106,3 +106,17 @@ export function authenticatorCode(base32Key: string, at = Date.now()): string {
   const offset = hash[hash.length - 1] & 0x0f;
   return ((hash.readInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
+
+/** Registers a throwaway customer through the API and returns their access token, for setting up data a test needs. */
+export async function newCustomerToken(page: Page): Promise<string> {
+  const email = uniqueEmail();
+  const password = "correct horse battery staple";
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(`${apiUrl}${path}`, { data });
+    expect(response.ok(), `${path} -> ${response.status()}`).toBe(true);
+    return response;
+  };
+  await post("/v1/auth/register", { email, password, displayName: "Erin Example" });
+  await post("/v1/auth/email/confirm", { email, code: await latestEmailCode(page, email) });
+  return (await (await post("/v1/auth/sign-in", { email, password })).json()).accessToken;
+}

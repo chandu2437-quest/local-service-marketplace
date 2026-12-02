@@ -56,6 +56,9 @@ async function Account() {
           <li>Two-step sign-in is {user.hasMfa ? "on" : "off"} for this session.</li>
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
+          <ButtonLink href="/account/bookings" variant="secondary">
+            Your bookings
+          </ButtonLink>
           <ButtonLink href="/business" variant="secondary">
             Your businesses
           </ButtonLink>

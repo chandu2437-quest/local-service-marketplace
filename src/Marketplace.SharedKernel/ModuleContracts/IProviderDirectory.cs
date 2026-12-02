@@ -1,6 +1,10 @@
 namespace Marketplace.SharedKernel.ModuleContracts;
 
-public sealed record ProviderRef(Guid Id, string Slug, string DisplayName, bool IsActive);
+public sealed record ProviderRef(Guid Id, string Slug, string DisplayName, bool IsActive)
+{
+    /// <summary>IANA time zone the provider works in.</summary>
+    public string TimeZoneId { get; init; } = "UTC";
+}
 
 /// <summary>Implemented by the Providers module; lets other modules resolve and check providers.</summary>
 public interface IProviderDirectory

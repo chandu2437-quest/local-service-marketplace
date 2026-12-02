@@ -11,7 +11,16 @@ public sealed class HostStartupTests
     private static readonly (string Key, string Value) ConnectionString = ("Database:ConnectionString", "Server=unused;Database=unused");
     private static readonly (string Key, string Value) SigningKey = ("Auth:SigningKey", new string('k', 40));
 
+    /// <summary>A host given the booking and payment secrets every deployment supplies, plus the given settings.</summary>
     private static WebApplicationFactory<Program> Factory(string environment, params (string Key, string Value)[] settings) =>
+        BareFactory(environment,
+        [
+            ("Payments:WebhookSecret", new string('w', 40)),
+            ("Bookings:AddressEncryptionKey", Convert.ToBase64String(new byte[32])),
+            .. settings,
+        ]);
+
+    private static WebApplicationFactory<Program> BareFactory(string environment, params (string Key, string Value)[] settings) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment(environment);
@@ -37,10 +46,12 @@ public sealed class HostStartupTests
     [Fact]
     public void Host_refuses_to_start_when_deploy_supplied_settings_are_missing()
     {
-        using var factory = Factory("Production");
+        using var factory = BareFactory("Production");
         var failures = StartupFailures(factory);
         Assert.Contains("ConnectionString", failures);
         Assert.Contains("SigningKey", failures);
+        Assert.Contains("WebhookSecret", failures);
+        Assert.Contains("AddressEncryptionKey", failures);
     }
 
     [Fact]
@@ -60,12 +71,25 @@ public sealed class HostStartupTests
     }
 
     [Fact]
-    public async Task Production_starts_with_a_real_email_provider()
+    public void Production_accepts_a_real_email_provider_but_refuses_sandbox_payments()
     {
-        await using var factory = Factory("Production", ConnectionString, SigningKey,
+        // No real payment processor exists yet, so a production host still must not start.
+        using var factory = Factory("Production", ConnectionString, SigningKey,
             ("Email:Provider", "AzureCommunicationServices"),
             ("Email:ConnectionString", "endpoint=https://unused.communication.azure.test/;accesskey=dW51c2Vk"));
-        Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync("/health/live")).StatusCode);
+        var failures = StartupFailures(factory);
+        Assert.DoesNotContain("Email:", failures);
+        Assert.Contains("Payments:Provider", failures);
+    }
+
+    [Fact]
+    public void Booking_secrets_must_be_well_formed()
+    {
+        using var factory = Factory("Staging", ConnectionString, SigningKey,
+            ("Bookings:AddressEncryptionKey", "not-a-key"), ("Payments:WebhookSecret", "short"));
+        var failures = StartupFailures(factory);
+        Assert.Contains("AddressEncryptionKey", failures);
+        Assert.Contains("WebhookSecret", failures);
     }
 
     [Fact]

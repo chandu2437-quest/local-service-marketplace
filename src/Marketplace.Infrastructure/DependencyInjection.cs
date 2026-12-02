@@ -49,6 +49,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IMarketplaceDb>(provider => provider.GetRequiredService<MarketplaceDbContext>());
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IOutbox, Outbox>();
         services.AddSingleton<DatabaseInitializer>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadinessTag]);
         return services;

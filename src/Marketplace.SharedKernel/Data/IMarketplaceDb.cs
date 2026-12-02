@@ -12,4 +12,6 @@ public interface IMarketplaceDb
     DbSet<TEntity> Set<TEntity>() where TEntity : class;
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+    /// <summary>True when a save failed on a unique index or constraint (someone else got there first).</summary>
+    bool IsUniqueViolation(DbUpdateException exception);
 }

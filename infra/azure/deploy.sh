@@ -128,11 +128,15 @@ say "Settings"
 # Keys that sign tokens and seal the session cookie survive redeploys so people stay signed in.
 SIGNING_KEY="$(setting "$API_APP" Auth__SigningKey)"; SIGNING_KEY="${SIGNING_KEY:-$(random)}"
 SESSION_SECRET="$(setting "$WEB_APP" SESSION_SECRET)"; SESSION_SECRET="${SESSION_SECRET:-$(random)}"
+WEBHOOK_SECRET="$(setting "$API_APP" Payments__WebhookSecret)"; WEBHOOK_SECRET="${WEBHOOK_SECRET:-$(random)}"
+# Encrypts stored service addresses. It must never change once bookings exist, or they cannot be read.
+ADDRESS_KEY="$(setting "$API_APP" Bookings__AddressEncryptionKey)"; ADDRESS_KEY="${ADDRESS_KEY:-$(openssl rand -base64 32)}"
 # The API migrates and loads the fictional sample data when it starts (one instance only).
 az webapp config appsettings set -g "$RG" -n "$API_APP" -o none --settings \
   WEBSITES_PORT=8080 "ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENV}" \
   "Database__ConnectionString=${DB_CONNECTION}" Database__MigrateOnStartup=true Database__SeedDemoData=true \
   "Auth__SigningKey=${SIGNING_KEY}" \
+  "Payments__WebhookSecret=${WEBHOOK_SECRET}" "Bookings__AddressEncryptionKey=${ADDRESS_KEY}" \
   Email__Provider=AzureCommunicationServices "Email__ConnectionString=${EMAIL_CONNECTION}" "Email__FromAddress=${FROM_ADDRESS}" \
   "WebClient__AllowedOrigins__0=${SITE_URL}"
 az webapp config set -g "$RG" -n "$API_APP" --generic-configurations '{"healthCheckPath": "/health/ready"}' -o none

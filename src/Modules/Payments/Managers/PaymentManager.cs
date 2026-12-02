@@ -1,0 +1,179 @@
+using Marketplace.Modules.Payments.BusinessObjects;
+using Marketplace.Modules.Payments.DataAccess;
+using Marketplace.Modules.Payments.DataObjects;
+using Marketplace.Modules.Payments.ExternalServices;
+using Marketplace.SharedKernel.Auth;
+using Marketplace.SharedKernel.Data;
+using Marketplace.SharedKernel.Errors;
+using Marketplace.SharedKernel.ModuleContracts;
+
+namespace Marketplace.Modules.Payments.Managers;
+
+/// <summary>Payments as the Bookings module uses them. Money only ever moves through the processor adapter.</summary>
+public interface IPaymentManager
+{
+    /// <summary>
+    /// Creates the payment for a booking and saves the current unit of work, so the booking
+    /// and its payment are committed together.
+    /// </summary>
+    Task<PaymentInfo> CreateForBookingAsync(NewPayment input, CancellationToken cancellationToken);
+    Task<PaymentInfo?> FindForBookingAsync(Guid bookingId, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<Guid, PaymentInfo>> GetForBookingsAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken cancellationToken);
+    /// <summary>Returns everything paid for a booking and saves the unit of work. Returns the amount refunded (0 when nothing was paid).</summary>
+    Task<long> RefundInFullAsync(Guid bookingId, CancellationToken cancellationToken);
+}
+
+public enum WebhookOutcome { Applied, Duplicate, Ignored }
+
+public interface IPaymentWebhookHandler
+{
+    /// <summary>Verifies and applies a processor event exactly once. Throws 400 when the signature does not match.</summary>
+    Task<WebhookOutcome> HandleAsync(string payload, string? signature, CancellationToken cancellationToken);
+}
+
+/// <summary>Lets a consumer play the processor's part while the sandbox adapter is in use.</summary>
+public interface ISandboxPayments
+{
+    Task<WebhookOutcome> SimulateAsync(Guid bookingId, bool succeed, CancellationToken cancellationToken);
+}
+
+internal sealed class PaymentManager(
+    IPaymentStore store, IPaymentProcessor processor, IPaymentOutcomeHandler outcomes, ICurrentActor actor, TimeProvider clock)
+    : IPaymentManager, IPaymentWebhookHandler, ISandboxPayments
+{
+    public async Task<PaymentInfo> CreateForBookingAsync(NewPayment input, CancellationToken cancellationToken)
+    {
+        var intent = await processor.CreateIntentAsync(input.Amount, input.Currency, input.IdempotencyKey, cancellationToken);
+        var now = clock.GetUtcNow();
+        var payment = new Payment
+        {
+            Id = Guid.CreateVersion7(), BookingId = input.BookingId, ConsumerUserId = input.ConsumerUserId, ProviderId = input.ProviderId,
+            Amount = input.Amount, Currency = input.Currency, Status = PaymentStatus.Pending,
+            Processor = processor.Name, ProcessorIntentId = intent.IntentId, CreatedAtUtc = now, UpdatedAtUtc = now,
+        };
+        store.Add(payment);
+        await store.SaveAsync(cancellationToken);
+        return ToInfo(payment);
+    }
+
+    public async Task<PaymentInfo?> FindForBookingAsync(Guid bookingId, CancellationToken cancellationToken) =>
+        await store.FindByBookingAsync(bookingId, tracked: false, cancellationToken) is { } payment ? ToInfo(payment) : null;
+
+    public async Task<IReadOnlyDictionary<Guid, PaymentInfo>> GetForBookingsAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken cancellationToken) =>
+        (await store.ListByBookingsAsync(bookingIds, cancellationToken)).ToDictionary(p => p.BookingId, ToInfo);
+
+    public async Task<long> RefundInFullAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        var payment = await store.FindByBookingAsync(bookingId, tracked: true, cancellationToken);
+        var refundable = payment is { Status: PaymentStatus.Paid or PaymentStatus.PartiallyRefunded } ? payment.Amount - payment.RefundedAmount : 0;
+        if (refundable > 0) await RefundAsync(payment!, refundable, $"cancel:{bookingId}", cancellationToken);
+        await store.SaveAsync(cancellationToken);
+        return refundable;
+    }
+
+    public async Task<WebhookOutcome> HandleAsync(string payload, string? signature, CancellationToken cancellationToken)
+    {
+        var processorEvent = processor.ReadWebhook(payload, signature)
+            ?? throw new MarketplaceException(400, PaymentErrorCodes.InvalidSignature, "The webhook signature is not valid.");
+
+        await using var transaction = await store.BeginTransactionAsync(cancellationToken);
+        if (await store.EventSeenAsync(processorEvent.Id, cancellationToken)) return WebhookOutcome.Duplicate;
+
+        var payment = await store.FindByIntentAsync(processorEvent.IntentId, cancellationToken);
+        store.Add(new PaymentEvent { EventId = processorEvent.Id, Type = processorEvent.Type, PaymentId = payment?.Id, ReceivedAtUtc = clock.GetUtcNow() });
+        var applies = payment is not null && PaymentRules.Applies(payment.Status, processorEvent.Type);
+        if (applies) await ApplyAsync(payment!, processorEvent, cancellationToken);
+
+        // False: the same event was delivered twice at once and the other delivery won.
+        if (!await store.TrySaveAsync(cancellationToken)) return WebhookOutcome.Duplicate;
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return applies ? WebhookOutcome.Applied : WebhookOutcome.Ignored;
+    }
+
+    public async Task<WebhookOutcome> SimulateAsync(Guid bookingId, bool succeed, CancellationToken cancellationToken)
+    {
+        if (processor is not SandboxPaymentProcessor sandbox) throw Errors.NotFound();
+        var payment = await store.FindByBookingAsync(bookingId, tracked: false, cancellationToken);
+        if (payment is null || (payment.ConsumerUserId != actor.UserId && !actor.CanWriteAllTenants)) throw Errors.NotFound("Payment not found.");
+
+        var (payload, signature) = sandbox.BuildWebhook(payment.ProcessorIntentId,
+            succeed ? ProcessorEventTypes.PaymentSucceeded : ProcessorEventTypes.PaymentFailed);
+        // Delivered through the same handler a real webhook uses, signature check included.
+        return await HandleAsync(payload, signature, cancellationToken);
+    }
+
+    private async Task ApplyAsync(Payment payment, ProcessorEvent processorEvent, CancellationToken cancellationToken)
+    {
+        payment.UpdatedAtUtc = clock.GetUtcNow();
+        if (processorEvent.Type == ProcessorEventTypes.PaymentFailed)
+        {
+            payment.Status = PaymentStatus.Failed;
+            await outcomes.PaymentFailedAsync(payment.BookingId, cancellationToken);
+            return;
+        }
+
+        payment.Status = PaymentStatus.Paid;
+        store.Add(Entry(payment, LedgerEntryType.Charge, payment.Amount, processorEvent.Id));
+        // The booking decides: confirmed, or (its time was given away) the money goes straight back.
+        if (await outcomes.PaymentSucceededAsync(payment.BookingId, cancellationToken) == PaymentAcceptance.RefundRequired)
+            await RefundAsync(payment, payment.Amount, $"auto:{processorEvent.Id}", cancellationToken);
+    }
+
+    private async Task RefundAsync(Payment payment, long amount, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        var refund = await processor.RefundAsync(payment.ProcessorIntentId, amount, idempotencyKey, cancellationToken);
+        payment.RefundedAmount += amount;
+        payment.Status = payment.RefundedAmount >= payment.Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
+        payment.UpdatedAtUtc = clock.GetUtcNow();
+        store.Add(Entry(payment, LedgerEntryType.Refund, -amount, refund.RefundId));
+    }
+
+    private LedgerEntry Entry(Payment payment, LedgerEntryType type, long amount, string reference) => new()
+    {
+        Id = Guid.CreateVersion7(), PaymentId = payment.Id, BookingId = payment.BookingId, Type = type, Amount = amount,
+        Currency = payment.Currency, ProcessorReference = reference, OccurredAtUtc = clock.GetUtcNow(),
+    };
+
+    private static PaymentInfo ToInfo(Payment p) =>
+        new(p.Id, p.BookingId, p.Status, p.Amount, p.RefundedAmount, p.Currency, p.Processor, p.ProcessorIntentId);
+}
+
+/// <summary>Payout onboarding: whether the processor can pay a provider.</summary>
+public interface IPayoutManager
+{
+    Task<PayoutAccountInfo> GetAsync(Guid providerId, CancellationToken cancellationToken);
+    /// <summary>Starts (or repeats) the processor's hosted onboarding. Owners only.</summary>
+    Task<PayoutAccountInfo> StartOnboardingAsync(Guid providerId, CancellationToken cancellationToken);
+    /// <summary>True when services of this provider may take paid bookings.</summary>
+    Task<bool> IsReadyAsync(Guid providerId, CancellationToken cancellationToken);
+}
+
+internal sealed class PayoutManager(IPaymentStore store, IPaymentProcessor processor, ICurrentActor actor, IAuditLog audit, TimeProvider clock) : IPayoutManager
+{
+    public async Task<PayoutAccountInfo> GetAsync(Guid providerId, CancellationToken cancellationToken)
+    {
+        Require(providerId, ProviderRole.Staff, forWrite: false);
+        var account = await store.FindPayoutAccountAsync(providerId, cancellationToken);
+        return new PayoutAccountInfo(providerId, account?.Status ?? PayoutStatus.NotStarted, account?.Processor ?? processor.Name);
+    }
+
+    public async Task<PayoutAccountInfo> StartOnboardingAsync(Guid providerId, CancellationToken cancellationToken)
+    {
+        Require(providerId, ProviderRole.Owner, forWrite: true);
+        var (accountId, status) = await processor.OnboardPayoutAccountAsync(providerId, cancellationToken);
+        var account = await store.FindPayoutAccountAsync(providerId, cancellationToken);
+        if (account is null) store.Add(account = new PayoutAccount { ProviderId = providerId });
+        (account.Processor, account.ProcessorAccountId, account.Status, account.UpdatedAtUtc) = (processor.Name, accountId, status, clock.GetUtcNow());
+        audit.Record("provider.payout_onboarding", "Provider", providerId.ToString(), data: new { status = status.ToString() });
+        await store.SaveAsync(cancellationToken);
+        return new PayoutAccountInfo(providerId, status, processor.Name);
+    }
+
+    public Task<bool> IsReadyAsync(Guid providerId, CancellationToken cancellationToken) => store.PayoutReadyAsync(providerId, cancellationToken);
+
+    private void Require(Guid providerId, ProviderRole minimum, bool forWrite)
+    {
+        if (!actor.IsAuthenticated) throw Errors.Unauthenticated();
+        if (!actor.HasProviderRole(providerId, minimum) && !(forWrite ? actor.CanWriteAllTenants : actor.CanReadAllTenants)) throw Errors.Forbidden();
+    }
+}

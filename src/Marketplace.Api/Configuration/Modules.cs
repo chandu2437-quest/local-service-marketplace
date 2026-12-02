@@ -1,6 +1,8 @@
+using Marketplace.Modules.Bookings;
 using Marketplace.Modules.Catalog;
 using Marketplace.Modules.Discovery;
 using Marketplace.Modules.Identity;
+using Marketplace.Modules.Payments;
 using Marketplace.Modules.Pricing;
 using Marketplace.Modules.Providers;
 using Marketplace.SharedKernel;
@@ -17,5 +19,7 @@ public static class Modules
         new PricingModule(),
         new CatalogModule(),
         new DiscoveryModule(),
+        new PaymentsModule(),
+        new BookingsModule(),
     ];
 }
