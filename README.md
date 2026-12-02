@@ -63,8 +63,9 @@ export MARKETPLACE_TEST_SQL='Server=localhost,14333;User Id=sa;Password=Local_de
 
 ## How changes reach the preview
 
-1. Work on a branch and open a pull request into `main`. Direct pushes to `main` are blocked.
-2. CI (API, web and end-to-end jobs) must pass before the pull request can be merged.
+1. Work on a branch and open a pull request into `main`; do not push to `main` directly.
+2. Merge only when CI (API, web and end-to-end jobs) is green. GitHub does not enforce
+   either rule yet: branch protection on a private repository needs a paid GitHub plan.
 3. Merging deploys: the `deploy` job in `.github/workflows/ci.yml` runs
    `infra/azure/deploy.sh`, which builds both images, pushes them and updates the Staging
    preview in resource group `marketplace-rg`. GitHub signs in to Azure as the
