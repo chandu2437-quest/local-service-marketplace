@@ -4,12 +4,13 @@ import { Suspense } from "react";
 import { formatWhen, minutesLeft, timeZoneLabel } from "@/business-objects/booking";
 import { first } from "@/business-objects/discovery";
 import { SandboxPayForms } from "@/components/booking/forms";
+import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormError } from "@/components/ui/form";
 import { Page } from "@/components/ui/page";
 import { Price } from "@/components/ui/price";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { getBooking } from "@/managers/booking-manager";
+import { getBooking, getPaymentPage } from "@/managers/booking-manager";
 
 export const metadata: Metadata = { title: "Pay" };
 
@@ -28,6 +29,7 @@ async function Pay({ params, searchParams }: PageProps<"/checkout/pay/[bookingId
   // Paid, expired or cancelled: there is nothing left to pay here.
   if (booking.status !== "PaymentPending" || !booking.paymentDueAtUtc) redirect(`/bookings/${booking.id}`);
   const left = minutesLeft(booking.paymentDueAtUtc, new Date());
+  const payment = await getPaymentPage(bookingId, `/checkout/pay/${bookingId}`);
 
   return (
     <Page title="Pay for your booking" intro={`${booking.serviceName} with ${booking.providerName}.`}>
@@ -55,15 +57,28 @@ async function Pay({ params, searchParams }: PageProps<"/checkout/pay/[bookingId
         <p role="status" className="rounded-lg border border-attention/30 bg-attention-surface px-4 py-3 text-sm text-attention">
           Your time is reserved for {left === 1 ? "1 more minute" : `${left} more minutes`}. Pay before then to keep it.
         </p>
-        <div className="rounded-lg border border-dashed border-border px-4 py-3">
-          <h2 className="text-base font-semibold">Sandbox payment</h2>
-          <p className="mt-1 text-sm text-muted">
-            This preview takes no real payments and asks for no card details. Choose an outcome to see what happens next.
-          </p>
-          <div className="mt-3">
-            <SandboxPayForms bookingId={booking.id} />
+        {payment.url ? (
+          <div>
+            <a href={payment.url} className={buttonClass("primary")}>
+              Continue to secure payment
+            </a>
+            <p className="mt-2 text-sm text-muted">
+              You pay on our payment partner&apos;s page and come back here afterwards. Your card details are never shared with us.
+            </p>
           </div>
-        </div>
+        ) : payment.processor === "Sandbox" ? (
+          <div className="rounded-lg border border-dashed border-border px-4 py-3">
+            <h2 className="text-base font-semibold">Sandbox payment</h2>
+            <p className="mt-1 text-sm text-muted">
+              This preview takes no real payments and asks for no card details. Choose an outcome to see what happens next.
+            </p>
+            <div className="mt-3">
+              <SandboxPayForms bookingId={booking.id} />
+            </div>
+          </div>
+        ) : (
+          <FormError message="The payment page for this booking has closed. If you have already paid, your booking will update shortly; otherwise book again from a fresh price." />
+        )}
       </Card>
     </Page>
   );

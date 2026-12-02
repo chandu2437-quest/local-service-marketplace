@@ -3,6 +3,8 @@
 #
 #   infra/azure/deploy.sh                         create or update everything and roll out the current commit
 #   infra/azure/deploy.sh grant-role EMAIL ROLE   give a signed-up user a platform role (None|Support|Admin)
+#   infra/azure/deploy.sh use-stripe              take payments through Stripe in test mode (asks for the two secrets)
+#   infra/azure/deploy.sh use-sandbox             go back to the sandbox processor
 #
 # GitHub runs this on every merge to main (.github/workflows/ci.yml, job "deploy").
 #
@@ -51,6 +53,30 @@ if [ "${1:-}" = "grant-role" ]; then
   Database__ConnectionString="$(setting "$API_APP" Database__ConnectionString)" \
   Auth__SigningKey="$(setting "$API_APP" Auth__SigningKey)" \
     dotnet run --project src/Marketplace.Api --no-launch-profile -- grant-platform-role "$2" "$3"
+  exit
+fi
+
+if [ "${1:-}" = "use-stripe" ]; then
+  # The secrets are read without echo and go straight into App Service settings; later
+  # deploys leave them alone. Staging refuses live keys, so no real money can move here.
+  echo "Webhook endpoint to register in Stripe (test mode): https://$(site "$API_APP" defaultHostName)/v1/webhooks/payments"
+  echo "Events: checkout.session.completed, checkout.session.expired,"
+  echo "        checkout.session.async_payment_succeeded, checkout.session.async_payment_failed"
+  read -r -s -p "Stripe test secret key (sk_test_... or rk_test_...): " STRIPE_KEY; echo
+  read -r -s -p "Webhook signing secret (whsec_...): " STRIPE_WEBHOOK; echo
+  case "$STRIPE_KEY" in sk_test_*|rk_test_*) ;; *) echo "That is not a Stripe test-mode key." >&2; exit 2 ;; esac
+  case "$STRIPE_WEBHOOK" in whsec_*) ;; *) echo "That is not a webhook signing secret." >&2; exit 2 ;; esac
+  az webapp config appsettings set -g "$RG" -n "$API_APP" -o none --settings \
+    Payments__Provider=Stripe "Payments__StripeSecretKey=${STRIPE_KEY}" "Payments__WebhookSecret=${STRIPE_WEBHOOK}" \
+    "Payments__ReturnBaseUrl=https://$(site "$WEB_APP" defaultHostName)"
+  echo "Stripe is configured; the API restarts with it. Providers must set up payouts again with Stripe."
+  exit
+fi
+
+if [ "${1:-}" = "use-sandbox" ]; then
+  az webapp config appsettings set -g "$RG" -n "$API_APP" -o none --settings Payments__Provider=Sandbox
+  az webapp config appsettings delete -g "$RG" -n "$API_APP" -o none --setting-names Payments__StripeSecretKey
+  echo "The sandbox processor is back; the API restarts with it."
   exit
 fi
 
@@ -141,7 +167,7 @@ az webapp config appsettings set -g "$RG" -n "$API_APP" -o none --settings \
   WEBSITES_PORT=8080 "ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENV}" \
   "Database__ConnectionString=${DB_CONNECTION}" Database__MigrateOnStartup=true Database__SeedDemoData=true \
   "Auth__SigningKey=${SIGNING_KEY}" \
-  "Payments__WebhookSecret=${WEBHOOK_SECRET}" "Bookings__AddressEncryptionKey=${ADDRESS_KEY}" \
+  "Payments__WebhookSecret=${WEBHOOK_SECRET}" "Payments__ReturnBaseUrl=${SITE_URL}" "Bookings__AddressEncryptionKey=${ADDRESS_KEY}" \
   Email__Provider=AzureCommunicationServices "Email__ConnectionString=${EMAIL_CONNECTION}" "Email__FromAddress=${FROM_ADDRESS}" \
   "WebClient__AllowedOrigins__0=${SITE_URL}"
 az webapp config set -g "$RG" -n "$API_APP" --generic-configurations '{"healthCheckPath": "/health/ready"}' -o none

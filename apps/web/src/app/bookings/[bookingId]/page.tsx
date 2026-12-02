@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BookingFacts, BookingStatusBadge } from "@/components/booking/booking-summary";
 import { CancelBookingForm } from "@/components/booking/forms";
+import { first } from "@/business-objects/discovery";
 import { noticeText } from "@/components/business/shared";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,7 +38,15 @@ async function BookingDetails({ params, searchParams }: PageProps<"/bookings/[bo
   const path = `/bookings/${bookingId}`;
   const booking = await getBooking(bookingId, path);
   if (!booking) notFound();
-  const notice = noticeText(notices, query.notice);
+  // Coming back from the payment partner's page proves nothing: the booking's own status says whether it is paid.
+  const returned = first(query.notice) === "returned";
+  const notice = !returned
+    ? noticeText(notices, query.notice)
+    : booking.status === "Confirmed"
+      ? notices.paid
+      : booking.status === "PaymentPending"
+        ? "Thank you. Your payment is being confirmed, which usually takes a few seconds. Reload this page to see the result."
+        : null;
 
   return (
     <Page title={`Booking ${booking.reference}`}>

@@ -211,8 +211,10 @@ export function MoveBookingButton({ bookingId, providerId, step, subject }: { bo
   );
 }
 
-export function SetUpPayoutsButton({ providerId }: { providerId: string }) {
-  return <ActionButton action={setUpPayouts} hidden={{ providerId }} label="Set up payouts" pendingLabel="Setting up…" variant="primary" />;
+export function SetUpPayoutsButton({ providerId, resume = false }: { providerId: string; resume?: boolean }) {
+  return (
+    <ActionButton action={setUpPayouts} hidden={{ providerId }} label={resume ? "Continue payout setup" : "Set up payouts"} pendingLabel="Setting up…" variant="primary" />
+  );
 }
 
 export function RemoveTimeOffButton({ providerId, timeOffId, subject }: { providerId: string; timeOffId: string; subject: string }) {

@@ -19,6 +19,8 @@ public interface IPaymentManager
     Task<PaymentInfo> CreateForBookingAsync(NewPayment input, CancellationToken cancellationToken);
     Task<PaymentInfo?> FindForBookingAsync(Guid bookingId, CancellationToken cancellationToken);
     Task<IReadOnlyDictionary<Guid, PaymentInfo>> GetForBookingsAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken cancellationToken);
+    /// <summary>Where the consumer who made the booking pays for it. 404 for anyone else.</summary>
+    Task<PaymentPage> GetPaymentPageAsync(Guid bookingId, CancellationToken cancellationToken);
     /// <summary>Returns everything paid for a booking and saves the unit of work. Returns the amount refunded (0 when nothing was paid).</summary>
     Task<long> RefundInFullAsync(Guid bookingId, CancellationToken cancellationToken);
 }
@@ -43,7 +45,8 @@ internal sealed class PaymentManager(
 {
     public async Task<PaymentInfo> CreateForBookingAsync(NewPayment input, CancellationToken cancellationToken)
     {
-        var intent = await processor.CreateIntentAsync(input.Amount, input.Currency, input.IdempotencyKey, cancellationToken);
+        var intent = await processor.CreateIntentAsync(
+            new ProcessorCharge(input.BookingId, input.Amount, input.Currency, input.Description, input.IdempotencyKey), cancellationToken);
         var now = clock.GetUtcNow();
         var payment = new Payment
         {
@@ -61,6 +64,17 @@ internal sealed class PaymentManager(
 
     public async Task<IReadOnlyDictionary<Guid, PaymentInfo>> GetForBookingsAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken cancellationToken) =>
         (await store.ListByBookingsAsync(bookingIds, cancellationToken)).ToDictionary(p => p.BookingId, ToInfo);
+
+    public async Task<PaymentPage> GetPaymentPageAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        var payment = await FindOwnAsync(bookingId, cancellationToken);
+        // Once money has moved there is nothing left to pay, and a payment begun with another
+        // processor means nothing to this one: in both cases the processor is not asked.
+        var url = payment.Status is PaymentStatus.Pending or PaymentStatus.Failed && payment.Processor == processor.Name
+            ? await processor.GetPaymentPageAsync(payment.ProcessorIntentId, cancellationToken)
+            : null;
+        return new PaymentPage(payment.Processor, url);
+    }
 
     public async Task<long> RefundInFullAsync(Guid bookingId, CancellationToken cancellationToken)
     {
@@ -93,13 +107,19 @@ internal sealed class PaymentManager(
     public async Task<WebhookOutcome> SimulateAsync(Guid bookingId, bool succeed, CancellationToken cancellationToken)
     {
         if (processor is not SandboxPaymentProcessor sandbox) throw Errors.NotFound();
-        var payment = await store.FindByBookingAsync(bookingId, tracked: false, cancellationToken);
-        if (payment is null || (payment.ConsumerUserId != actor.UserId && !actor.CanWriteAllTenants)) throw Errors.NotFound("Payment not found.");
-
+        var payment = await FindOwnAsync(bookingId, cancellationToken);
         var (payload, signature) = sandbox.BuildWebhook(payment.ProcessorIntentId,
             succeed ? ProcessorEventTypes.PaymentSucceeded : ProcessorEventTypes.PaymentFailed);
         // Delivered through the same handler a real webhook uses, signature check included.
         return await HandleAsync(payload, signature, cancellationToken);
+    }
+
+    private async Task<Payment> FindOwnAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        if (!actor.IsAuthenticated) throw Errors.Unauthenticated();
+        var payment = await store.FindByBookingAsync(bookingId, tracked: false, cancellationToken);
+        if (payment is null || (payment.ConsumerUserId != actor.UserId && !actor.CanWriteAllTenants)) throw Errors.NotFound("Payment not found.");
+        return payment;
     }
 
     private async Task ApplyAsync(Payment payment, ProcessorEvent processorEvent, CancellationToken cancellationToken)
@@ -154,22 +174,38 @@ internal sealed class PayoutManager(IPaymentStore store, IPaymentProcessor proce
     {
         Require(providerId, ProviderRole.Staff, forWrite: false);
         var account = await store.FindPayoutAccountAsync(providerId, cancellationToken);
-        return new PayoutAccountInfo(providerId, account?.Status ?? PayoutStatus.NotStarted, account?.Processor ?? processor.Name);
+        // An account opened with another processor (the sandbox, before a real one) is of no use to this one.
+        if (account is null || account.Processor != processor.Name) return new PayoutAccountInfo(providerId, PayoutStatus.NotStarted, processor.Name);
+        // The processor's onboarding form finishes on its side: while waiting, ask it where the account stands.
+        if (account.Status == PayoutStatus.Pending)
+        {
+            var status = await processor.GetPayoutStatusAsync(account.ProcessorAccountId, cancellationToken);
+            if (status != account.Status)
+            {
+                (account.Status, account.UpdatedAtUtc) = (status, clock.GetUtcNow());
+                audit.Record("provider.payout_status", "Provider", providerId.ToString(), data: new { status = status.ToString() });
+                await store.SaveAsync(cancellationToken);
+            }
+        }
+        return new PayoutAccountInfo(providerId, account.Status, account.Processor);
     }
 
     public async Task<PayoutAccountInfo> StartOnboardingAsync(Guid providerId, CancellationToken cancellationToken)
     {
         Require(providerId, ProviderRole.Owner, forWrite: true);
-        var (accountId, status) = await processor.OnboardPayoutAccountAsync(providerId, cancellationToken);
         var account = await store.FindPayoutAccountAsync(providerId, cancellationToken);
+        // An account opened with another processor (the sandbox) means nothing to this one.
+        var existing = account?.Processor == processor.Name ? account.ProcessorAccountId : null;
+        var onboarded = await processor.OnboardPayoutAccountAsync(providerId, existing, cancellationToken);
         if (account is null) store.Add(account = new PayoutAccount { ProviderId = providerId });
-        (account.Processor, account.ProcessorAccountId, account.Status, account.UpdatedAtUtc) = (processor.Name, accountId, status, clock.GetUtcNow());
-        audit.Record("provider.payout_onboarding", "Provider", providerId.ToString(), data: new { status = status.ToString() });
+        (account.Processor, account.ProcessorAccountId, account.Status, account.UpdatedAtUtc) =
+            (processor.Name, onboarded.AccountId, onboarded.Status, clock.GetUtcNow());
+        audit.Record("provider.payout_onboarding", "Provider", providerId.ToString(), data: new { status = onboarded.Status.ToString() });
         await store.SaveAsync(cancellationToken);
-        return new PayoutAccountInfo(providerId, status, processor.Name);
+        return new PayoutAccountInfo(providerId, onboarded.Status, processor.Name, onboarded.OnboardingUrl);
     }
 
-    public Task<bool> IsReadyAsync(Guid providerId, CancellationToken cancellationToken) => store.PayoutReadyAsync(providerId, cancellationToken);
+    public Task<bool> IsReadyAsync(Guid providerId, CancellationToken cancellationToken) => store.PayoutReadyAsync(providerId, processor.Name, cancellationToken);
 
     private void Require(Guid providerId, ProviderRole minimum, bool forWrite)
     {

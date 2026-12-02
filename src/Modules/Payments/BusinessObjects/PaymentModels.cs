@@ -28,9 +28,14 @@ public enum LedgerEntryType
 public sealed record PaymentInfo(
     Guid Id, Guid BookingId, PaymentStatus Status, long Amount, long RefundedAmount, string Currency, string Processor, string ProcessorIntentId);
 
-public sealed record NewPayment(Guid BookingId, Guid ConsumerUserId, Guid ProviderId, long Amount, string Currency, string IdempotencyKey);
+/// <param name="Description">What the consumer is paying for, as shown on the processor's payment page.</param>
+public sealed record NewPayment(Guid BookingId, Guid ConsumerUserId, Guid ProviderId, long Amount, string Currency, string Description, string IdempotencyKey);
 
-public sealed record PayoutAccountInfo(Guid ProviderId, PayoutStatus Status, string Processor);
+/// <param name="OnboardingUrl">The processor's hosted form the owner still has to complete; only set when onboarding was just started.</param>
+public sealed record PayoutAccountInfo(Guid ProviderId, PayoutStatus Status, string Processor, Uri? OnboardingUrl = null);
+
+/// <param name="Url">The processor's hosted payment page; null when the web app's sandbox page stands in for it.</param>
+public sealed record PaymentPage(string Processor, Uri? Url);
 
 /// <summary>What a processor webhook says, after its signature was verified.</summary>
 public sealed record ProcessorEvent(string Id, string Type, string IntentId);
@@ -44,6 +49,7 @@ public static class ProcessorEventTypes
 public static class PaymentErrorCodes
 {
     public const string InvalidSignature = "payment.invalid_signature";
+    public const string ProcessorUnavailable = "payment.processor_unavailable";
 }
 
 public static class PaymentRules

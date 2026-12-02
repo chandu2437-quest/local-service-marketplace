@@ -28,6 +28,8 @@
 - Anything that takes or frees a provider's time runs inside a transaction holding
   `IBookingStore.LockProviderAsync`; bookings are confirmed only by verified processor events;
   never log or return a service address to a provider before confirmation (ADR 0009).
+- Payment processors live behind `IPaymentProcessor` (sandbox, Stripe: ADR 0010). Test the Stripe
+  adapter with `FakeStripe`, never the real API; never log Stripe's messages or request bodies.
 - Cross-module calls go through small read-only contracts in `SharedKernel/ModuleContracts`;
   keep their implementations free of other modules' contracts to avoid dependency cycles.
 - Never commit to `main`: work on a branch, open a pull request, merge when CI is green.

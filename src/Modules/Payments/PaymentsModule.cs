@@ -23,8 +23,18 @@ public sealed class PaymentsModule : IModule
     {
         services.AddValidatedOptions<PaymentsOptions>(PaymentsOptions.Section);
         services.AddSingleton<IValidateOptions<PaymentsOptions>, PaymentsOptionsValidator>();
-        // The processor adapter is chosen by Payments:Provider. Only the sandbox exists so far.
-        services.AddSingleton<IPaymentProcessor, SandboxPaymentProcessor>();
+        // The processor adapter is chosen by Payments:Provider.
+        services.AddSingleton<SandboxPaymentProcessor>();
+        services.AddHttpClient<StripePaymentProcessor>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.stripe.com/");
+            // Bookings ask the processor while holding a provider's calendar lock, so a slow answer must not hold it for long.
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddTransient<IPaymentProcessor>(provider =>
+            provider.GetRequiredService<IOptions<PaymentsOptions>>().Value.Provider == PaymentsOptions.StripeProvider
+                ? provider.GetRequiredService<StripePaymentProcessor>()
+                : provider.GetRequiredService<SandboxPaymentProcessor>());
         services.AddScoped<IPaymentStore, PaymentStore>();
         services.AddScoped<PaymentManager>();
         services.AddScoped<IPaymentManager>(provider => provider.GetRequiredService<PaymentManager>());

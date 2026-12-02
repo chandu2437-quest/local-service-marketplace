@@ -173,8 +173,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Processor events, signed in the X-Payment-Signature header. Each event is applied once. */
+        /** Processor events, signed in the processor's signature header (X-Payment-Signature for the sandbox, Stripe-Signature for Stripe). Each event is applied once. */
         post: operations["PaymentWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payments/bookings/{bookingId}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the consumer pays for a booking: the processor's hosted page, or none with the sandbox processor. */
+        get: operations["GetPaymentPage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1331,6 +1348,11 @@ export interface components {
             title: string;
             done: boolean;
         };
+        PaymentPageResponse: {
+            processor: string;
+            /** Format: uri */
+            url: null | string;
+        };
         /** @enum {unknown} */
         PaymentStatus: "Pending" | "Paid" | "Failed" | "Refunded" | "PartiallyRefunded" | null;
         PayoutAccountResponse: {
@@ -1338,6 +1360,8 @@ export interface components {
             providerId: string;
             status: components["schemas"]["PayoutStatus"];
             processor: string;
+            /** Format: uri */
+            onboardingUrl: null | string;
         };
         /** @enum {unknown} */
         PayoutStatus: "NotStarted" | "Pending" | "Ready";
@@ -2095,6 +2119,46 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPaymentPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPageResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

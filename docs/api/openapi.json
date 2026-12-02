@@ -357,7 +357,7 @@
         "tags": [
           "Payments"
         ],
-        "summary": "Processor events, signed in the X-Payment-Signature header. Each event is applied once.",
+        "summary": "Processor events, signed in the processor\u0027s signature header (X-Payment-Signature for the sandbox, Stripe-Signature for Stripe). Each event is applied once.",
         "operationId": "PaymentWebhook",
         "responses": {
           "200": {
@@ -372,6 +372,58 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/payments/bookings/{bookingId}/page": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Where the consumer pays for a booking: the processor\u0027s hosted page, or none with the sandbox processor.",
+        "operationId": "GetPaymentPage",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -4551,6 +4603,25 @@
           }
         }
       },
+      "PaymentPageResponse": {
+        "required": [
+          "processor",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "processor": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
+          }
+        }
+      },
       "PaymentStatus": {
         "enum": [
           "Pending",
@@ -4565,7 +4636,8 @@
         "required": [
           "providerId",
           "status",
-          "processor"
+          "processor",
+          "onboardingUrl"
         ],
         "type": "object",
         "properties": {
@@ -4578,6 +4650,13 @@
           },
           "processor": {
             "type": "string"
+          },
+          "onboardingUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
           }
         }
       },

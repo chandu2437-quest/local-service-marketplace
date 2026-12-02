@@ -73,9 +73,9 @@ public sealed class BookingTests(MarketplaceApi api)
         .GetProperty("id").GetGuid();
 
     /// <summary>Start times offered for the provider's service; <paramref name="dayOffset"/> picks a later local day.</summary>
-    private async Task<List<DateTimeOffset>> SlotsAsync(Provider provider, int dayOffset = 0)
+    private async Task<List<DateTimeOffset>> SlotsAsync(Provider provider, int dayOffset = 0, HttpClient? client = null)
     {
-        var availability = await api.Anonymous().GetJsonAsync($"/v1/services/{provider.ServiceId}/slots?days=14");
+        var availability = await (client ?? api.Anonymous()).GetJsonAsync($"/v1/services/{provider.ServiceId}/slots?days=14");
         Assert.True(availability.GetProperty("bookable").GetBoolean());
         return [.. availability.GetProperty("days").EnumerateArray().Skip(dayOffset)
             .SelectMany(d => d.GetProperty("slots").EnumerateArray()).Select(s => s.GetProperty("startUtc").GetDateTimeOffset())];
@@ -460,6 +460,127 @@ public sealed class BookingTests(MarketplaceApi api)
         Assert.DoesNotContain("Example Street", Encoding.UTF8.GetString(stored.PrivateDetails));
         Assert.DoesNotContain("Gate code", Encoding.UTF8.GetString(stored.PrivateDetails));
         Assert.Equal(Irving, stored.PostalCode);
+    }
+
+    // ---- Stripe ---------------------------------------------------------------------------
+
+    private static Task<HttpResponseMessage> StripeWebhookAsync(HttpClient client, (string Payload, string Signature) webhook, string header = "Stripe-Signature")
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/v1/webhooks/payments") { Content = new StringContent(webhook.Payload, Encoding.UTF8, "application/json") };
+        request.Headers.Add(header, webhook.Signature);
+        return client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task With_stripe_a_provider_onboards_and_a_customer_pays_on_the_hosted_page_and_is_refunded_on_cancelling()
+    {
+        var stripe = new FakeStripe();
+        await using var host = api.WithStripe(stripe);
+        var provider = await NewProviderAsync(payouts: false);
+        var owner = MarketplaceApi.On(host, provider.Owner);
+        var payouts = $"{Organizations}/{provider.Id}/payouts";
+
+        // Onboarding sends the owner to Stripe's form; until Stripe can pay the account nothing can be booked.
+        var started = await (await owner.PostAsync($"{payouts}/onboarding", null)).ReadJsonAsync();
+        Assert.Equal("Pending", started.GetProperty("status").GetString());
+        Assert.Equal("Stripe", started.GetProperty("processor").GetString());
+        Assert.StartsWith("https://connect.stripe.test/setup/acct_test_", started.GetProperty("onboardingUrl").GetString());
+        Assert.Equal($"{FakeStripe.ReturnBaseUrl}/business/{provider.Id}/calendar", stripe.CallsTo("/v1/account_links").Single().Form["return_url"]);
+        Assert.Equal("Pending", (await owner.GetJsonAsync(payouts)).GetProperty("status").GetString());
+        Assert.False((await host.CreateClient().GetJsonAsync($"/v1/services/{provider.ServiceId}/slots")).GetProperty("bookable").GetBoolean());
+
+        // Starting again resumes the same Stripe account instead of opening a second one.
+        (await owner.PostAsync($"{payouts}/onboarding", null)).EnsureSuccessStatusCode();
+        Assert.Single(stripe.CallsTo("/v1/accounts"));
+
+        // The owner comes back from Stripe's form: the next look asks Stripe and finds the account ready.
+        stripe.AccountsReady = true;
+        var ready = await owner.GetJsonAsync(payouts);
+        Assert.Equal("Ready", ready.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, ready.GetProperty("onboardingUrl").ValueKind);
+        var accountCalls = stripe.Calls.Count;
+        await owner.GetJsonAsync(payouts);
+        Assert.Equal(accountCalls, stripe.Calls.Count); // settled: Stripe is not asked again
+
+        // Checkout creates a hosted session for exactly the quoted total, keyed by the booking.
+        var consumer = MarketplaceApi.On(host, api.NewUser(out _));
+        var start = (await SlotsAsync(provider, dayOffset: 3, client: consumer))[0];
+        var hold = await (await HoldAsync(consumer, await QuoteAsync(consumer, provider), start)).ReadJsonAsync();
+        var booking = await (await BookAsync(consumer, hold.GetProperty("id").GetGuid(), Guid.NewGuid().ToString())).ReadJsonAsync();
+        var bookingId = booking.GetProperty("id").GetGuid();
+        Assert.Equal("PaymentPending", Status(booking));
+        var session = stripe.CallsTo("/v1/checkout/sessions").Single();
+        Assert.Equal(Total.ToString(), session.Form["line_items[0][price_data][unit_amount]"]);
+        Assert.Equal($"booking:{bookingId:N}", session.IdempotencyKey);
+        Assert.StartsWith("Tidy up with Booking Test", session.Form["line_items[0][price_data][product_data][name]"]);
+        Assert.DoesNotContain(session.Form.Values, value => value.Contains("Example Street")); // the address never goes to the processor
+
+        // Only the customer who booked is told where to pay; the sandbox's stand-in does not exist here.
+        var page = await consumer.GetJsonAsync($"/v1/payments/bookings/{bookingId}/page");
+        Assert.Equal(("Stripe", $"https://checkout.stripe.test/c/pay/{FakeStripe.SessionId(bookingId.ToString())}"),
+            (page.GetProperty("processor").GetString(), page.GetProperty("url").GetString()));
+        await (await MarketplaceApi.On(host, api.NewUser(out _)).GetAsync($"/v1/payments/bookings/{bookingId}/page")).ShouldBeProblemAsync(404, "resource.not_found");
+        await (await owner.GetAsync($"/v1/payments/bookings/{bookingId}/page")).ShouldBeProblemAsync(404, "resource.not_found");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await host.CreateClient().GetAsync($"/v1/payments/bookings/{bookingId}/page")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PayAsync(consumer, bookingId)).StatusCode);
+
+        // Only Stripe's own signature confirms the booking.
+        var anonymous = host.CreateClient();
+        var sessionId = FakeStripe.SessionId(bookingId.ToString());
+        var paid = new { id = sessionId, payment_status = "paid" };
+        await (await StripeWebhookAsync(anonymous, FakeStripe.Webhook("checkout.session.completed", paid, secret: WebhookSecret))).ShouldBeProblemAsync(400, "payment.invalid_signature");
+        await (await StripeWebhookAsync(anonymous, FakeStripe.Webhook("checkout.session.completed", paid), header: "X-Payment-Signature")).ShouldBeProblemAsync(400, "payment.invalid_signature");
+        Assert.Equal("PaymentPending", Status(await consumer.GetJsonAsync($"/v1/bookings/{bookingId}")));
+
+        // Events Stripe sends that mean nothing here are acknowledged and change nothing.
+        var declined = await (await StripeWebhookAsync(anonymous, FakeStripe.Webhook("payment_intent.payment_failed", new { id = "pi_test_1" }))).ReadJsonAsync();
+        Assert.Equal("Ignored", declined.GetProperty("result").GetString());
+
+        var delivery = FakeStripe.Webhook("checkout.session.completed", paid);
+        Assert.Equal("Applied", (await (await StripeWebhookAsync(anonymous, delivery)).ReadJsonAsync()).GetProperty("result").GetString());
+        Assert.Equal("Duplicate", (await (await StripeWebhookAsync(anonymous, delivery)).ReadJsonAsync()).GetProperty("result").GetString());
+        var confirmed = await consumer.GetJsonAsync($"/v1/bookings/{bookingId}");
+        Assert.Equal(("Confirmed", "Paid"), (Status(confirmed), PaymentStatus(confirmed)));
+        // Paid: there is no page left to send the customer to, and Stripe is not asked.
+        var calls = stripe.Calls.Count;
+        Assert.Equal(JsonValueKind.Null, (await consumer.GetJsonAsync($"/v1/payments/bookings/{bookingId}/page")).GetProperty("url").ValueKind);
+        Assert.Equal(calls, stripe.Calls.Count);
+
+        // Cancelling well ahead returns the whole amount through Stripe, once.
+        (await consumer.PostJsonAsync($"/v1/bookings/{bookingId}/cancel", new { reason = "Plans changed" })).EnsureSuccessStatusCode();
+        var refund = stripe.CallsTo("/v1/refunds").Single();
+        Assert.Equal((Total.ToString(), $"pi_test_{sessionId[8..]}"), (refund.Form["amount"], refund.Form["payment_intent"]));
+        Assert.Equal($"cancel:{bookingId}", refund.IdempotencyKey);
+        var cancelled = await consumer.GetJsonAsync($"/v1/bookings/{bookingId}");
+        Assert.Equal(("Cancelled", "Refunded", Total), (Status(cancelled), PaymentStatus(cancelled), cancelled.GetProperty("refundedAmount").GetInt64()));
+    }
+
+    [Fact]
+    public async Task When_stripe_is_down_nothing_is_booked_and_the_time_stays_reserved_for_another_try()
+    {
+        var stripe = new FakeStripe { AccountsReady = true };
+        await using var host = api.WithStripe(stripe);
+        var provider = await NewProviderAsync(payouts: false);
+        (await MarketplaceApi.On(host, provider.Owner).PostAsync($"{Organizations}/{provider.Id}/payouts/onboarding", null)).EnsureSuccessStatusCode();
+        Assert.Equal("Ready", (await MarketplaceApi.On(host, provider.Owner).GetJsonAsync($"{Organizations}/{provider.Id}/payouts")).GetProperty("status").GetString());
+        // An account with one processor does not make a provider bookable under another.
+        Assert.Equal("NotStarted", (await provider.Owner.GetJsonAsync($"{Organizations}/{provider.Id}/payouts")).GetProperty("status").GetString());
+        Assert.False((await api.Anonymous().GetJsonAsync($"/v1/services/{provider.ServiceId}/slots")).GetProperty("bookable").GetBoolean());
+
+        var consumer = MarketplaceApi.On(host, api.NewUser(out _));
+        var hold = await (await HoldAsync(consumer, await QuoteAsync(consumer, provider), (await SlotsAsync(provider, dayOffset: 3, client: consumer))[0])).ReadJsonAsync();
+        var holdId = hold.GetProperty("id").GetGuid();
+        var key = Guid.NewGuid().ToString();
+
+        stripe.Down = true;
+        await (await BookAsync(consumer, holdId, key)).ShouldBeProblemAsync(502, "payment.processor_unavailable");
+        Assert.Equal(0, await DbAsync(db => db.Set<Booking>().CountAsync(b => b.HoldId == holdId)));
+
+        stripe.Down = false;
+        var booking = await BookAsync(consumer, holdId, key);
+        Assert.Equal(HttpStatusCode.Created, booking.StatusCode);
+        var bookingId = (await booking.ReadJsonAsync()).GetProperty("id").GetGuid();
+        Assert.Equal(1, await DbAsync(db => db.Set<Payment>().CountAsync(p => p.Processor == "Stripe" && p.BookingId == bookingId)));
     }
 
     // ---- What cannot be booked -------------------------------------------------------------

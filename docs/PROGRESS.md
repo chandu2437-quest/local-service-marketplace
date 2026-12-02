@@ -175,6 +175,22 @@ partial refunds, disputes and reconciliation (Sprint 6), notifications from the 
 (Sprint 5), rescheduling, tax and fees, refund policy details (founder decisions). Not yet
 deployed to the Azure preview.
 
+## Between sprints: Stripe adapter and decisions (2026-12-02)
+
+- **Stripe** is available as `Payments:Provider = Stripe` (ADR 0010): hosted Checkout for
+  consumers, Connect Express onboarding for providers, signed webhooks, refunds. Staging
+  still runs the sandbox until `infra/azure/deploy.sh use-stripe` is given test-mode keys.
+  It has not been tried against Stripe itself yet. Production can now start once it has
+  live Stripe keys and real email.
+- **Decided by the founder:** 8% commission, free cancellation up to 24 hours before the
+  job, 10-minute holds and 2 hours' minimum notice stay as they are (all are settings).
+  `main` stays unprotected (private repository on GitHub's free plan); branches, pull
+  requests and green checks before merging remain a convention.
+- **Still open:** signing up on the live preview with a real email address (the founder
+  will try it).
+
+Test counts on 2026-12-02: 158 unit, 124 integration, 136 web unit, 94 end-to-end.
+
 ## Sprint 5: Requests — next
 
 Matching, offers, notifications. Acceptance: only one accepted offer.
@@ -187,5 +203,5 @@ Before starting, re-run the checks in the README ("Check everything").
 ## Open decisions (founder)
 
 Brand, whether and when to move sign-in to Okta, hosting domains (placeholders `marketplace.example` are in
-the Staging and Production settings), commission, refund rules, tax responsibility,
-payment capture timing, verification vendor, utility partners.
+the Staging and Production settings), refund rules beyond the 24-hour window, tax
+responsibility, when providers are paid after a job, verification vendor, utility partners.

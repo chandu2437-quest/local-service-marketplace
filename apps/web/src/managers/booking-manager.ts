@@ -36,6 +36,12 @@ export async function getProviderCalendar(providerId: string, returnTo: string) 
   return unwrap(marketplaceApi(token).GET("/v1/provider/organizations/{providerId}/calendar", { params: { path: { providerId } } }));
 }
 
+/** Where the customer pays for a booking: the processor's hosted page, or none with the sandbox processor. */
+export async function getPaymentPage(bookingId: string, returnTo: string) {
+  const token = await requireAccessToken(returnTo);
+  return unwrap(marketplaceApi(token).GET("/v1/payments/bookings/{bookingId}/page", { params: { path: { bookingId } } }));
+}
+
 export async function getPayoutAccount(providerId: string, returnTo: string) {
   const token = await requireAccessToken(returnTo);
   return unwrap(marketplaceApi(token).GET("/v1/provider/organizations/{providerId}/payouts", { params: { path: { providerId } } }));

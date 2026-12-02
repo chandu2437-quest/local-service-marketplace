@@ -51,5 +51,4 @@ Status: accepted (2026-12-01)
   timing are still founder decisions; payouts themselves, partial refunds, disputes and
   reconciliation arrive in Sprint 6.
 - Rescheduling, recurring bookings and multiple staff calendars are not built.
-- A real processor (Stripe Connect) needs its own adapter behind `IPaymentProcessor`,
-  hosted payment and onboarding pages, and its own webhook event mapping.
+- The real processor is Stripe, added behind `IPaymentProcessor` in ADR 0010.

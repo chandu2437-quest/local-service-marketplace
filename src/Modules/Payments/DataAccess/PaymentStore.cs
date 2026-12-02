@@ -14,7 +14,8 @@ public interface IPaymentStore
     Task<bool> EventSeenAsync(string eventId, CancellationToken cancellationToken);
     Task<IReadOnlyList<LedgerEntry>> ListLedgerAsync(Guid bookingId, CancellationToken cancellationToken);
     Task<PayoutAccount?> FindPayoutAccountAsync(Guid providerId, CancellationToken cancellationToken);
-    Task<bool> PayoutReadyAsync(Guid providerId, CancellationToken cancellationToken);
+    /// <summary>Whether the named processor can pay this provider. An account with another processor does not count.</summary>
+    Task<bool> PayoutReadyAsync(Guid providerId, string processor, CancellationToken cancellationToken);
     void Add(Payment payment);
     void Add(PaymentEvent paymentEvent);
     void Add(LedgerEntry entry);
@@ -49,9 +50,9 @@ internal sealed class PaymentStore(IMarketplaceDb db) : IPaymentStore
     public Task<PayoutAccount?> FindPayoutAccountAsync(Guid providerId, CancellationToken cancellationToken) =>
         db.Set<PayoutAccount>().FirstOrDefaultAsync(a => a.ProviderId == providerId, cancellationToken);
 
-    public Task<bool> PayoutReadyAsync(Guid providerId, CancellationToken cancellationToken) =>
+    public Task<bool> PayoutReadyAsync(Guid providerId, string processor, CancellationToken cancellationToken) =>
         // Trusted yes/no for checkout: only whether paid bookings are possible crosses the tenant boundary.
-        db.Set<PayoutAccount>().IgnoreQueryFilters().AnyAsync(a => a.ProviderId == providerId && a.Status == PayoutStatus.Ready, cancellationToken);
+        db.Set<PayoutAccount>().IgnoreQueryFilters().AnyAsync(a => a.ProviderId == providerId && a.Processor == processor && a.Status == PayoutStatus.Ready, cancellationToken);
 
     public void Add(Payment payment) => db.Set<Payment>().Add(payment);
 

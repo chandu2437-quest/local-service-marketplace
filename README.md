@@ -73,6 +73,10 @@ export MARKETPLACE_TEST_SQL='Server=localhost,14333;User Id=sa;Password=Local_de
 
 The same script can be run by hand (needs `az login` and Docker). After signing up on the
 site, make yourself an admin with `infra/azure/deploy.sh grant-role you@example.com Admin`.
+
+Payments on the preview use the sandbox processor. To take test payments through Stripe
+instead (ADR 0010), register the webhook endpoint the command prints in your Stripe test
+dashboard and run `infra/azure/deploy.sh use-stripe`; `use-sandbox` goes back.
 See [ADR 0007](docs/adr/0007-azure-preview-deployment.md).
 
 ## Where things live

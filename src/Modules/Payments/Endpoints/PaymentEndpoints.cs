@@ -1,5 +1,6 @@
 using Marketplace.Modules.Payments.Configuration;
 using Marketplace.Modules.Payments.Contracts;
+using Marketplace.Modules.Payments.ExternalServices;
 using Marketplace.Modules.Payments.Managers;
 using Marketplace.SharedKernel.Errors;
 using Microsoft.AspNetCore.Builder;
@@ -13,35 +14,42 @@ namespace Marketplace.Modules.Payments.Endpoints;
 
 internal static class PaymentEndpoints
 {
-    public const string SignatureHeader = "X-Payment-Signature";
-
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         // The processor calls this. It is public; the signature is the authentication.
-        endpoints.MapPost("/webhooks/payments", async Task<Ok<WebhookResponse>> (HttpRequest request, IPaymentWebhookHandler handler, CancellationToken ct) =>
+        endpoints.MapPost("/webhooks/payments", async Task<Ok<WebhookResponse>> (HttpRequest request, IPaymentWebhookHandler handler, IPaymentProcessor processor, CancellationToken ct) =>
             {
                 using var reader = new StreamReader(request.Body);
                 var payload = await reader.ReadToEndAsync(ct);
-                var outcome = await handler.HandleAsync(payload, request.Headers[SignatureHeader].FirstOrDefault(), ct);
+                var outcome = await handler.HandleAsync(payload, request.Headers[processor.SignatureHeader].FirstOrDefault(), ct);
                 return TypedResults.Ok(new WebhookResponse(outcome.ToString()));
             })
             .WithName("PaymentWebhook").WithTags("Payments")
-            .WithSummary("Processor events, signed in the X-Payment-Signature header. Each event is applied once.")
+            .WithSummary("Processor events, signed in the processor's signature header (X-Payment-Signature for the sandbox, Stripe-Signature for Stripe). Each event is applied once.")
             .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        endpoints.MapGet("/payments/bookings/{bookingId:guid}/page", async Task<Ok<PaymentPageResponse>> (Guid bookingId, IPaymentManager manager, CancellationToken ct) =>
+            {
+                var page = await manager.GetPaymentPageAsync(bookingId, ct);
+                return TypedResults.Ok(new PaymentPageResponse(page.Processor, page.Url));
+            })
+            .WithName("GetPaymentPage").WithTags("Payments").RequireAuthorization()
+            .WithSummary("Where the consumer pays for a booking: the processor's hosted page, or none with the sandbox processor.")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status502BadGateway);
 
         var payouts = endpoints.MapGroup("/provider/organizations/{providerId:guid}/payouts").WithTags("Provider portal").RequireAuthorization();
 
         payouts.MapGet("", async Task<Ok<PayoutAccountResponse>> (Guid providerId, IPayoutManager manager, CancellationToken ct) =>
             {
                 var account = await manager.GetAsync(providerId, ct);
-                return TypedResults.Ok(new PayoutAccountResponse(account.ProviderId, account.Status, account.Processor));
+                return TypedResults.Ok(new PayoutAccountResponse(account.ProviderId, account.Status, account.Processor, account.OnboardingUrl));
             })
             .WithName("GetPayoutAccount").ProducesProblem(StatusCodes.Status403Forbidden);
 
         payouts.MapPost("/onboarding", async Task<Ok<PayoutAccountResponse>> (Guid providerId, IPayoutManager manager, CancellationToken ct) =>
             {
                 var account = await manager.StartOnboardingAsync(providerId, ct);
-                return TypedResults.Ok(new PayoutAccountResponse(account.ProviderId, account.Status, account.Processor));
+                return TypedResults.Ok(new PayoutAccountResponse(account.ProviderId, account.Status, account.Processor, account.OnboardingUrl));
             })
             .WithName("StartPayoutOnboarding").ProducesProblem(StatusCodes.Status403Forbidden);
 
