@@ -311,6 +311,47 @@
         }
       }
     },
+    "/v1/services/{serviceId}": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "operationId": "GetPublicService",
+        "parameters": [
+          {
+            "name": "serviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicServiceDetailsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/users": {
       "get": {
         "tags": [
@@ -2163,6 +2204,430 @@
           }
         }
       }
+    },
+    "/v1/locations": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Resolves a postal code or city to a place the marketplace knows.",
+        "operationId": "ResolveLocation",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Finds services by name or synonym and providers by name.",
+        "operationId": "SearchText",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/services/search": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Providers of one service near a place, each priced for the same scope. \u0027scope\u0027 is a JSON object of answers by field key.",
+        "operationId": "SearchServices",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providerType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxTotal",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SearchSort"
+            }
+          },
+          {
+            "name": "nearby",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSearchResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/services/compare": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Up to three services of one kind, side by side for the same scope. \u0027serviceIds\u0027 is comma-separated.",
+        "operationId": "CompareServices",
+        "parameters": [
+          {
+            "name": "serviceIds",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceComparisonResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/services/{serviceId}/price": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Prices one service for a scope and add-ons. Nothing is saved.",
+        "operationId": "PriceService",
+        "parameters": [
+          {
+            "name": "serviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServicePriceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServicePriceResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/quotes": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Validates the scope and freezes the price as a quote that expires.",
+        "operationId": "CreateQuote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateQuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/quotes/{quoteId}": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "operationId": "GetQuote",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2208,6 +2673,38 @@
           },
           "currency": {
             "type": "string"
+          }
+        }
+      },
+      "CategoryMatchResponse": {
+        "required": [
+          "slug",
+          "name",
+          "description",
+          "status",
+          "activeProviderCount"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CategoryStatus"
+          },
+          "activeProviderCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2420,6 +2917,42 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateQuoteRequest": {
+        "required": [
+          "serviceId",
+          "location",
+          "inputs",
+          "addOns"
+        ],
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputs": {
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "addOns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -2677,6 +3210,97 @@
           }
         }
       },
+      "OfferPricing": {
+        "enum": [
+          "Priced",
+          "QuoteRequired",
+          "ScopeDiffers"
+        ]
+      },
+      "OfferProviderResponse": {
+        "required": [
+          "id",
+          "slug",
+          "displayName",
+          "typeKey",
+          "typeName",
+          "isVerified",
+          "city",
+          "region",
+          "distanceMeters",
+          "insideServiceArea"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "isVerified": {
+            "type": "boolean"
+          },
+          "city": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "distanceMeters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "insideServiceArea": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OfferScopeResponse": {
+        "required": [
+          "categorySlug",
+          "categoryName",
+          "schemaVersion",
+          "answers"
+        ],
+        "type": "object",
+        "properties": {
+          "categorySlug": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeAnswerResponse"
+            }
+          }
+        }
+      },
       "OnboardingStepResponse": {
         "required": [
           "key",
@@ -2693,6 +3317,25 @@
           },
           "done": {
             "type": "boolean"
+          }
+        }
+      },
+      "PlaceResponse": {
+        "required": [
+          "city",
+          "region",
+          "postalCode"
+        ],
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
           }
         }
       },
@@ -3022,6 +3665,39 @@
           }
         }
       },
+      "ProviderMatchResponse": {
+        "required": [
+          "slug",
+          "displayName",
+          "typeName",
+          "city",
+          "region"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "region": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ProviderMemberResponse": {
         "required": [
           "userId",
@@ -3321,6 +3997,25 @@
           }
         }
       },
+      "PublicServiceDetailsResponse": {
+        "required": [
+          "service",
+          "providerSlug",
+          "providerName"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/PublicServiceResponse"
+          },
+          "providerSlug": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          }
+        }
+      },
       "PublicServiceResponse": {
         "required": [
           "id",
@@ -3413,6 +4108,135 @@
                 "$ref": "#/components/schemas/InputSchemaDefinition"
               }
             ]
+          }
+        }
+      },
+      "QuoteResponse": {
+        "required": [
+          "id",
+          "serviceId",
+          "serviceName",
+          "providerName",
+          "providerSlug",
+          "categoryName",
+          "durationMinutes",
+          "scope",
+          "addOns",
+          "lines",
+          "currency",
+          "subtotal",
+          "minimumApplied",
+          "taxAmount",
+          "total",
+          "priceVersion",
+          "place",
+          "createdAtUtc",
+          "expiresAtUtc",
+          "isExpired"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "providerSlug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeAnswerResponse"
+            }
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceLineResponse"
+            }
+          },
+          "currency": {
+            "type": "string"
+          },
+          "subtotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "minimumApplied": {
+            "type": "boolean"
+          },
+          "taxAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "priceVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceResponse"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isExpired": {
+            "type": "boolean"
           }
         }
       },
@@ -3633,6 +4457,36 @@
           }
         }
       },
+      "ScopeAnswerResponse": {
+        "required": [
+          "key",
+          "label",
+          "value",
+          "displayValue"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "displayValue": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchSort": {
+        "enum": [
+          "Price",
+          "Distance",
+          null
+        ]
+      },
       "ServiceAreaResponse": {
         "required": [
           "city",
@@ -3662,6 +4516,32 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "ServiceComparisonResponse": {
+        "required": [
+          "scope",
+          "place",
+          "currency",
+          "offers"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/OfferScopeResponse"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceResponse"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOfferResponse"
+            }
           }
         }
       },
@@ -3717,6 +4597,131 @@
           }
         }
       },
+      "ServiceOfferResponse": {
+        "required": [
+          "serviceId",
+          "name",
+          "description",
+          "durationMinutes",
+          "pricing",
+          "price",
+          "priceVersion",
+          "addOns",
+          "selectedAddOns",
+          "provider"
+        ],
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pricing": {
+            "$ref": "#/components/schemas/OfferPricing"
+          },
+          "price": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PriceBreakdownResponse"
+              }
+            ]
+          },
+          "priceVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicAddOnResponse"
+            }
+          },
+          "selectedAddOns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "provider": {
+            "$ref": "#/components/schemas/OfferProviderResponse"
+          }
+        }
+      },
+      "ServicePriceRequest": {
+        "required": [
+          "location",
+          "inputs",
+          "addOns"
+        ],
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputs": {
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "addOns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ServicePriceResponse": {
+        "required": [
+          "scope",
+          "place",
+          "currency",
+          "offer"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/OfferScopeResponse"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceResponse"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/ServiceOfferResponse"
+          }
+        }
+      },
       "ServiceSchemaResponse": {
         "required": [
           "id",
@@ -3748,6 +4753,68 @@
           "publishedAtUtc": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ServiceSearchResponse": {
+        "required": [
+          "scope",
+          "place",
+          "currency",
+          "priced",
+          "totalPriced",
+          "nextCursor",
+          "quoteRequired",
+          "includesNearby",
+          "nearbyOutsideAreaCount"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/OfferScopeResponse"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceResponse"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "priced": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOfferResponse"
+            }
+          },
+          "totalPriced": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quoteRequired": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOfferResponse"
+            }
+          },
+          "includesNearby": {
+            "type": "boolean"
+          },
+          "nearbyOutsideAreaCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -3900,6 +4967,27 @@
         "properties": {
           "slug": {
             "type": "string"
+          }
+        }
+      },
+      "TextSearchResponse": {
+        "required": [
+          "categories",
+          "providers"
+        ],
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryMatchResponse"
+            }
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderMatchResponse"
+            }
           }
         }
       },
@@ -4063,6 +5151,9 @@
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Discovery"
     },
     {
       "name": "Authentication"

@@ -46,7 +46,7 @@ internal sealed class ProviderOnboardingManager(
         errors.ThrowIfAny();
 
         var provider = await FindProviderAsync(providerId, cancellationToken);
-        var place = await geocoder.FindPostalCodeAsync("US", change.PostalCode!, cancellationToken)
+        var place = await geocoder.FindPostalCodeAsync(ProviderLocator.CountryCode, change.PostalCode!, cancellationToken)
                     ?? throw Errors.Invalid("postalCode", "We don't serve this ZIP code yet. The pilot covers Irving and nearby Dallas-Fort Worth.");
 
         var location = await store.FindPrimaryLocationAsync(providerId, cancellationToken);

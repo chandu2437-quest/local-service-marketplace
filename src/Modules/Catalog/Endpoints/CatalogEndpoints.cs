@@ -58,11 +58,16 @@ internal static class CatalogEndpoints
         // ---- Public storefront menu ------------------------------------------------------
         endpoints.MapGet("/providers/{slug}/services", async Task<Ok<IReadOnlyList<PublicServiceResponse>>> (
                 string slug, IServiceManager manager, CancellationToken ct) =>
-            TypedResults.Ok<IReadOnlyList<PublicServiceResponse>>([.. (await manager.ListPublicAsync(slug, ct)).Select(s =>
-                new PublicServiceResponse(s.Id, s.CategorySlug, s.CategoryName, s.Name, s.Description, s.DurationMinutes,
-                    s.PricingModelKey, s.RequiresQuote, s.StartingAmount, s.Currency, s.InputSchema,
-                    [.. s.AddOns.Select(a => new PublicAddOnResponse(a.Key, a.Label, a.Amount))]))]))
+            TypedResults.Ok<IReadOnlyList<PublicServiceResponse>>([.. (await manager.ListPublicAsync(slug, ct)).Select(ToResponse)]))
             .WithName("ListProviderPublicServices").WithTags("Providers").ProducesProblem(StatusCodes.Status404NotFound);
+
+        endpoints.MapGet("/services/{serviceId:guid}", async Task<Ok<PublicServiceDetailsResponse>> (
+                Guid serviceId, IServiceManager manager, CancellationToken ct) =>
+            {
+                var (service, provider) = await manager.GetPublicAsync(serviceId, ct);
+                return TypedResults.Ok(new PublicServiceDetailsResponse(ToResponse(service), provider.Slug, provider.DisplayName));
+            })
+            .WithName("GetPublicService").WithTags("Discovery").ProducesProblem(StatusCodes.Status404NotFound);
 
         // ---- Provider portal -------------------------------------------------------------
         var portal = endpoints.MapGroup("/provider").WithTags("Provider portal").RequireAuthorization();
@@ -114,6 +119,10 @@ internal static class CatalogEndpoints
             .WithName("PreviewServicePrice")
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
+
+    private static PublicServiceResponse ToResponse(PublicService s) =>
+        new(s.Id, s.CategorySlug, s.CategoryName, s.Name, s.Description, s.DurationMinutes, s.PricingModelKey, s.RequiresQuote,
+            s.StartingAmount, s.Currency, s.InputSchema, [.. s.AddOns.Select(a => new PublicAddOnResponse(a.Key, a.Label, a.Amount))]);
 
     private static ServiceDraft ToDraft(SaveServiceRequest r) => new(r.CategoryId, r.Name, r.Description, r.DurationMinutes, r.PriceRules);
 

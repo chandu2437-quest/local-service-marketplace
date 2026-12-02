@@ -2,7 +2,9 @@ using Marketplace.Modules.Providers.BusinessObjects;
 using Marketplace.Modules.Providers.DataObjects;
 using Marketplace.SharedKernel.Auth;
 using Marketplace.SharedKernel.Data;
+using Marketplace.SharedKernel.ModuleContracts;
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
 
 namespace Marketplace.Modules.Providers.DataAccess;
 
@@ -22,6 +24,9 @@ public interface IProviderStore
     void AddSlugHistory(ProviderSlugHistory history);
     void RemoveSlugHistory(ProviderSlugHistory history);
     Task<IReadOnlySet<Guid>> FilterActiveAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+    /// <summary>Active providers within their service radius (plus <paramref name="extraMeters"/>) of a point.</summary>
+    Task<IReadOnlyList<NearbyProvider>> ListServingAsync(double latitude, double longitude, int extraMeters, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ProviderNameMatch>> SearchActiveByNameAsync(string text, int limit, CancellationToken cancellationToken);
     Task<IReadOnlyList<Provider>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
     Task<IReadOnlyList<ProviderAdminSummary>> ListForAdminAsync(ProviderStatus? status, string? search, int limit, CancellationToken cancellationToken);
     Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken);
@@ -105,6 +110,55 @@ internal sealed class ProviderStore(IMarketplaceDb db) : IProviderStore
     public async Task<IReadOnlySet<Guid>> FilterActiveAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         (await db.Set<Provider>().Where(p => ids.Contains(p.Id) && p.Status == ProviderStatus.Active)
             .Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
+
+    public async Task<IReadOnlyList<NearbyProvider>> ListServingAsync(double latitude, double longitude, int extraMeters, CancellationToken cancellationToken)
+    {
+        var point = new Point(longitude, latitude) { SRID = 4326 };
+        // The distance check runs in SQL Server (geography, metres) and uses the spatial index.
+        var rows = await (
+            from location in db.Set<ProviderLocation>().AsNoTracking()
+            join provider in db.Set<Provider>() on location.ProviderId equals provider.Id
+            join type in db.Set<ProviderTypeDefinition>() on provider.TypeKey equals type.Key
+            where provider.Status == ProviderStatus.Active
+                  && location.Position.Distance(point) <= location.ServiceRadiusMeters + extraMeters
+            select new
+            {
+                provider.Id, provider.Slug, provider.DisplayName, provider.TypeKey, TypeName = type.Name,
+                location.City, location.Region, location.ServiceRadiusMeters, Distance = location.Position.Distance(point),
+            }).ToListAsync(cancellationToken);
+
+        // Only the approved flag crosses the privacy boundary, never the verification details.
+        var ids = rows.Select(r => r.Id).Distinct().ToList();
+        var verified = (await db.Set<ProviderVerification>().IgnoreQueryFilters().AsNoTracking()
+            .Where(v => ids.Contains(v.ProviderId) && v.Status == VerificationStatus.Approved)
+            .Select(v => v.ProviderId).ToListAsync(cancellationToken)).ToHashSet();
+
+        // A provider with several service areas is listed once, by its nearest one.
+        return [.. rows.GroupBy(r => r.Id).Select(group =>
+        {
+            var nearest = group.OrderBy(r => r.Distance <= r.ServiceRadiusMeters ? 0 : 1).ThenBy(r => r.Distance).First();
+            return new NearbyProvider(nearest.Id, nearest.Slug, nearest.DisplayName, nearest.TypeKey, nearest.TypeName,
+                verified.Contains(nearest.Id), nearest.City, nearest.Region, nearest.Distance, nearest.Distance <= nearest.ServiceRadiusMeters);
+        })];
+    }
+
+    public async Task<IReadOnlyList<ProviderNameMatch>> SearchActiveByNameAsync(string text, int limit, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from provider in db.Set<Provider>().AsNoTracking()
+            join type in db.Set<ProviderTypeDefinition>() on provider.TypeKey equals type.Key
+            where provider.Status == ProviderStatus.Active && provider.DisplayName.Contains(text)
+            orderby provider.DisplayName
+            select new { provider.Id, provider.Slug, provider.DisplayName, TypeName = type.Name }).Take(limit).ToListAsync(cancellationToken);
+        var ids = rows.Select(r => r.Id).ToList();
+        var places = await db.Set<ProviderLocation>().AsNoTracking().Where(l => ids.Contains(l.ProviderId) && l.IsPrimary)
+            .Select(l => new { l.ProviderId, l.City, l.Region }).ToListAsync(cancellationToken);
+        return [.. rows.Select(r =>
+        {
+            var place = places.FirstOrDefault(p => p.ProviderId == r.Id);
+            return new ProviderNameMatch(r.Id, r.Slug, r.DisplayName, r.TypeName, place?.City, place?.Region);
+        })];
+    }
 
     public async Task<IReadOnlyList<Provider>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         await db.Set<Provider>().AsNoTracking().Where(p => ids.Contains(p.Id)).OrderBy(p => p.DisplayName).ToListAsync(cancellationToken);

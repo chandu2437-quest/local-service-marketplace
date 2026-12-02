@@ -21,6 +21,8 @@
   `method` (`authenticator` or `email`).
 
 - Money is an integer in minor units (cents) with a `currency` code.
+- Search and comparison take `location` (a ZIP code or city) and `scope` (a JSON object of
+  answers by field key, URL-encoded). Results page with an opaque `cursor`.
 
 ## Endpoints
 
@@ -28,6 +30,8 @@
 |---|---|---|
 | Catalog | `GET /v1/categories`, `/categories/{slug}`, `/pricing-models` | Public |
 | Providers | `GET /v1/providers/{slug}` (also answers a former address with the current profile), `/providers/{slug}/services`, `/provider-types` | Public; active providers only |
+| Discovery | `GET /v1/locations?query=`, `/search?q=`, `/services/search`, `/services/compare`, `/services/{serviceId}`; `POST /v1/services/{serviceId}/price` | Public; active providers and published services only |
+| Quotes | `POST /v1/quotes`; `GET /v1/quotes/{quoteId}` | Public to create; a signed-in consumer's quote is readable by them, the provider and staff |
 | Identity | `GET /v1/me` | Signed in |
 | Provider portal | `GET, POST /v1/provider/organizations`; `GET, PUT /{providerId}`; `GET, POST /{providerId}/members`; `DELETE /{providerId}/members/{userId}` | Member (Owner to manage) |
 | Onboarding | `GET /v1/provider/organizations/{providerId}/onboarding`; `PUT .../service-area`, `.../verification`, `.../slug`; `POST .../submit` | Owner |

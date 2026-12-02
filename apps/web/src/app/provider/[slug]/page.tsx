@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { formatDuration, formatServiceArea } from "@/business-objects/provider";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
 import { Price, StartingPrice } from "@/components/ui/price";
@@ -87,6 +88,13 @@ async function Storefront({ params }: PageProps<"/provider/[slug]">) {
                           </ul>
                         </div>
                       ) : null}
+                      {service.requiresQuote ? null : (
+                        <div className="mt-auto pt-2">
+                          <ButtonLink href={`/quote?service=${service.id}`} variant="secondary" aria-label={`Get a price for ${service.name}`}>
+                            Get a price
+                          </ButtonLink>
+                        </div>
+                      )}
                     </Card>
                   </li>
                 ))}

@@ -24,6 +24,8 @@ public interface IServiceManager
         IReadOnlyCollection<string>? addOns, CancellationToken cancellationToken);
     /// <summary>The storefront menu of an active provider.</summary>
     Task<IReadOnlyList<PublicService>> ListPublicAsync(string providerSlug, CancellationToken cancellationToken);
+    /// <summary>One published service of an active provider, with who offers it.</summary>
+    Task<(PublicService Service, ProviderRef Provider)> GetPublicAsync(Guid serviceId, CancellationToken cancellationToken);
 }
 
 internal sealed class ServiceManager(
@@ -140,14 +142,25 @@ internal sealed class ServiceManager(
         if (provider is not { IsActive: true }) throw Errors.NotFound("Provider not found.");
 
         var records = await services.ListByProviderAsync(provider.Id, publishedOnly: true, cancellationToken);
-        return [.. records.Where(r => r.CategoryStatus == CategoryStatus.Active).Select(r =>
-        {
-            var schema = InputSchemaDefinition.FromJson(r.InputSchemaJson);
-            var rules = r.RulesJson is null ? null : PriceRules.FromJson(r.RulesJson);
-            return new PublicService(r.Service.Id, r.CategorySlug, r.CategoryName, r.Service.Name, r.Service.Description,
-                r.Service.DurationMinutes, r.PricingModelKey, r.RequiresQuote, StartingAmount(r, schema, rules), pricing.Currency, schema,
-                [.. (rules?.AddOns ?? []).Select(a => new PublicAddOn(a.Key!, a.Label!, a.Amount))]);
-        })];
+        return [.. records.Where(r => r.CategoryStatus == CategoryStatus.Active).Select(ToPublic)];
+    }
+
+    public async Task<(PublicService Service, ProviderRef Provider)> GetPublicAsync(Guid serviceId, CancellationToken cancellationToken)
+    {
+        var record = (await services.ListPublishedAsync([serviceId], cancellationToken)).FirstOrDefault();
+        if (record is null || record.CategoryStatus != CategoryStatus.Active) throw Errors.NotFound("Service not found.");
+        var provider = await providers.FindAsync(record.Service.ProviderId, cancellationToken);
+        if (provider is not { IsActive: true }) throw Errors.NotFound("Service not found.");
+        return (ToPublic(record), provider);
+    }
+
+    private PublicService ToPublic(ServiceRecord r)
+    {
+        var schema = InputSchemaDefinition.FromJson(r.InputSchemaJson);
+        var rules = r.RulesJson is null ? null : PriceRules.FromJson(r.RulesJson);
+        return new PublicService(r.Service.Id, r.CategorySlug, r.CategoryName, r.Service.Name, r.Service.Description,
+            r.Service.DurationMinutes, r.PricingModelKey, r.RequiresQuote, StartingAmount(r, schema, rules), pricing.Currency, schema,
+            [.. (rules?.AddOns ?? []).Select(a => new PublicAddOn(a.Key!, a.Label!, a.Amount))]);
     }
 
     // ---- helpers ---------------------------------------------------------------------------

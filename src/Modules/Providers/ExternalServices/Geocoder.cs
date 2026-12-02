@@ -3,12 +3,14 @@ namespace Marketplace.Modules.Providers.ExternalServices;
 public sealed record GeoPlace(string City, string Region, string PostalCode, string CountryCode, double Latitude, double Longitude);
 
 /// <summary>
-/// Turns a postal code into an approximate place. A real provider (Mapbox or Google Maps,
+/// Turns a postal code or city name into an approximate place. A real provider (Mapbox or Google Maps,
 /// once licensing is confirmed) replaces the sandbox adapter.
 /// </summary>
 public interface IGeocoder
 {
     Task<GeoPlace?> FindPostalCodeAsync(string countryCode, string postalCode, CancellationToken cancellationToken);
+    /// <summary>Resolves what a person typed: a postal code, or a city (answered with one of its postal codes).</summary>
+    Task<GeoPlace?> SearchAsync(string countryCode, string text, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -40,4 +42,15 @@ internal sealed class SandboxGeocoder : IGeocoder
 
     public Task<GeoPlace?> FindPostalCodeAsync(string countryCode, string postalCode, CancellationToken cancellationToken) =>
         Task.FromResult(countryCode == "US" ? Places.GetValueOrDefault(postalCode.Trim()) : null);
+
+    public Task<GeoPlace?> SearchAsync(string countryCode, string text, CancellationToken cancellationToken)
+    {
+        if (countryCode != "US") return Task.FromResult<GeoPlace?>(null);
+        var query = text.Trim();
+        if (Places.TryGetValue(query, out var byCode)) return Task.FromResult<GeoPlace?>(byCode);
+        // "Irving", "irving tx" and "Irving, TX" all name the city.
+        var city = query.Split(',')[0].Trim();
+        if (city.EndsWith(" TX", StringComparison.OrdinalIgnoreCase)) city = city[..^3].Trim();
+        return Task.FromResult(Places.Values.FirstOrDefault(p => p.City.Equals(city, StringComparison.OrdinalIgnoreCase)));
+    }
 }

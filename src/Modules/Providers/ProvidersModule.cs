@@ -27,6 +27,7 @@ public sealed class ProvidersModule : IModule
         services.AddScoped<ProviderOnboardingManager>();
         services.AddScoped<IProviderOnboardingManager>(provider => provider.GetRequiredService<ProviderOnboardingManager>());
         services.AddScoped<IProviderDirectory, ProviderDirectory>();
+        services.AddScoped<IProviderLocator, ProviderLocator>();
         services.AddSingleton<IGeocoder, SandboxGeocoder>();
         services.AddScoped<ISeedContributor, ProvidersSeeder>();
     }

@@ -7,6 +7,7 @@ import { previewInput } from "@/business-objects/scope-inputs";
 import { Button } from "@/components/ui/button";
 import { CheckboxField, SelectField, TextField } from "@/components/ui/form";
 import { Price } from "@/components/ui/price";
+import { PriceBreakdownTable } from "@/components/ui/price-breakdown";
 import { previewPrice, type PricePreviewState } from "@/managers/provider-actions";
 import { FormMessages } from "./forms";
 
@@ -89,39 +90,14 @@ export function PricePreview({
 
       <div aria-live="polite">
         {breakdown ? (
-          <div className="rounded-xl border border-border">
-            <table className="w-full text-left text-sm">
-              <caption className="border-b border-border px-4 py-3 text-left text-base font-semibold">Price breakdown</caption>
-              <tbody>
-                {breakdown.lines.map((line) => (
-                  <tr key={line.code} className="border-b border-border">
-                    <th scope="row" className="px-4 py-2 font-normal">
-                      {line.label}
-                    </th>
-                    <td className="px-4 py-2 text-right">
-                      <Price amount={line.amount} currency={breakdown.currency} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row" className="px-4 py-3 font-semibold">
-                    Total
-                  </th>
-                  <td className="px-4 py-3 text-right font-semibold">
-                    <Price amount={breakdown.total} currency={breakdown.currency} />
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+          <PriceBreakdownTable caption="Price breakdown" lines={breakdown.lines} total={breakdown.total} currency={breakdown.currency}>
             {breakdown.minimumApplied ? (
               <p className="border-t border-border px-4 py-3 text-sm text-muted">
                 These answers add up to <Price amount={breakdown.subtotal} currency={breakdown.currency} />, which is below your minimum
                 charge, so the minimum charge applies.
               </p>
             ) : null}
-          </div>
+          </PriceBreakdownTable>
         ) : null}
       </div>
     </div>

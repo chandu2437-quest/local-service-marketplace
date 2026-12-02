@@ -35,7 +35,6 @@ Test counts on 2026-11-30: 34 unit, 59 integration, 17 web unit, 36 end-to-end
 - Members are added by the email of someone who has already signed in; email invitations
   come with notifications (Sprint 5).
 - The outbox table exists; its dispatcher arrives with notifications (Sprint 5).
-- Home page category cards are not links until search exists (Sprint 3).
 - CI's end-to-end job failed one mobile test on the Sprint 1 push (header overflow); fixed in
   Sprint 2 with a test, pending confirmation on the next push.
 
@@ -103,14 +102,50 @@ Requested by the product owner: deploy to Azure before a domain exists.
 Open before real users: custom sender domain, managed identity and private endpoint for
 SQL, client address forwarding for rate limits, a Production deployment.
 
-## Sprint 3: Discovery — next
+## Sprint 3: Discovery — complete
 
-Location, filters, pricing, comparison. Acceptance: same scope and totals.
+Blueprint acceptance: *location, filters, pricing, comparison; same scope and totals.*
+
+Before starting, Sprint 2's acceptance was re-verified: all unit, integration and
+end-to-end tests passed in CI on the commit Sprint 3 started from.
+
+| Acceptance | Evidence |
+|---|---|
+| A guest sets a location and sees who comes there | `DiscoveryTests.Only_providers_whose_area_covers_the_place...`, `Resolves_postal_codes_and_cities...`; e2e `only providers who come to the place are listed` |
+| The same scope gives the same total in search, comparison and quote | `DiscoveryTests.Guest_searches_compares_and_saves_a_quote_with_the_same_total_everywhere`; e2e `a guest picks a location, compares two providers...` |
+| Filters and sorting; quote-only listings kept out of the price order | `DiscoveryTests.Filters_by_provider_type...`, `Pages_with_a_cursor...`; `SearchRulesTests` |
+| Comparison of like with like, at most three | `DiscoveryTests.Comparison_is_capped_and_only_compares_like_with_like` |
+| A quote is a snapshot that survives price changes and expires | `DiscoveryTests.A_quote_keeps_its_price_after_the_provider_changes_theirs`; `QuoteSnapshotTests` |
+| Search by synonym and provider name | `DiscoveryTests.Text_search_finds_services_by_synonym...`; `TextSearchRulesTests` |
+| Nothing unpublished or unapproved is discoverable | `DiscoveryTests.Providers_that_are_not_public_and_services_that_are_not_published_never_appear` |
+
+Delivered:
+
+- Discovery module (ADR 0008): `GET /v1/locations`, `/search`, `/services/search`,
+  `/services/compare`, `/services/{id}`; `POST /v1/services/{id}/price`, `/quotes`;
+  `GET /v1/quotes/{id}`.
+- `IProviderLocator` (service-area lookup by geography distance), `IServiceOfferManager`
+  (one scope priced for many services), quote snapshots in the Pricing module.
+- Migration `DiscoveryQuotes`. Settings `Discovery:*` and `Pricing:QuoteValidMinutes`.
+- Web: location chooser, text search, results with job questions, filters and sorting,
+  comparison (scrolls sideways on phones with fixed attribute names), price page with
+  extras, saved price page. Home cards and storefront services link into them.
+
+Test counts on 2026-12-01: 105 unit, 100 integration, 127 web unit, 86 end-to-end.
+
+Open: rating and availability filters (Sprints 6 and 4), requests for quote-only services
+(Sprint 5), tax and fees (founder decision), a real geocoder, saved providers and a list
+of a consumer's quotes, search performance testing (Sprint 7). Not yet deployed to the
+Azure preview.
+
+## Sprint 4: Transactions — next
+
+Slots, holds, booking, payment sandbox. Acceptance: concurrent booking test.
 Before starting, re-run the checks in the README ("Check everything").
 
-## Sprints 4-7 — not started
+## Sprints 5-7 — not started
 
-4 Transactions, 5 Requests, 6 Operations, 7 Pilot.
+5 Requests, 6 Operations, 7 Pilot.
 
 ## Open decisions (founder)
 

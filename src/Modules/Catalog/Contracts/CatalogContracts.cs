@@ -47,3 +47,6 @@ public sealed record PublicServiceResponse(
     Guid Id, string CategorySlug, string CategoryName, string Name, string Description, int DurationMinutes,
     string PricingModelKey, bool RequiresQuote, long? StartingAmount, string Currency,
     InputSchemaDefinition InputSchema, IReadOnlyList<PublicAddOnResponse> AddOns);
+
+/// <summary>A published service with the storefront it belongs to.</summary>
+public sealed record PublicServiceDetailsResponse(PublicServiceResponse Service, string ProviderSlug, string ProviderName);

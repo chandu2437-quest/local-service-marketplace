@@ -22,6 +22,7 @@ public sealed class CatalogModule : IModule
         services.AddScoped<ICatalogManager, CatalogManager>();
         services.AddScoped<IServiceStore, ServiceStore>();
         services.AddScoped<IServiceManager, ServiceManager>();
+        services.AddScoped<IServiceOfferManager, ServiceOfferManager>();
         services.AddScoped<IServiceCatalog, ServiceCatalog>();
         services.AddScoped<ISeedContributor, CatalogSeeder>();
     }

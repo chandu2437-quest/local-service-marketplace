@@ -1,4 +1,5 @@
 using Marketplace.Modules.Catalog;
+using Marketplace.Modules.Discovery;
 using Marketplace.Modules.Identity;
 using Marketplace.Modules.Pricing;
 using Marketplace.Modules.Providers;
@@ -15,5 +16,6 @@ public static class Modules
         new ProvidersModule(),
         new PricingModule(),
         new CatalogModule(),
+        new DiscoveryModule(),
     ];
 }

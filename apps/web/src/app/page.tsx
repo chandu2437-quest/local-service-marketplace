@@ -1,7 +1,9 @@
+import Form from "next/form";
+import Link from "next/link";
 import { Suspense } from "react";
 import type { Category } from "@/business-objects/catalog";
 import { providerCountLabel } from "@/business-objects/provider";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { categoryIcon, categoryTone } from "@/business-objects/category-visuals";
 import { Card } from "@/components/ui/card";
 import { IconTile, type IconName, type Tone } from "@/components/ui/icons";
@@ -37,6 +39,22 @@ export default function HomePage() {
               Find local professionals, compare what is included and what it costs, and book without
               switching websites.
             </p>
+            <Form action="/search" className="mt-5 flex max-w-xl flex-wrap items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="home-search" className="block text-sm font-medium">
+                  Search for a service or business
+                </label>
+                <input
+                  id="home-search"
+                  name="q"
+                  type="search"
+                  required
+                  placeholder="Cleaning, car wash, a business name"
+                  className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
+                />
+              </div>
+              <Button type="submit">Find services</Button>
+            </Form>
           </div>
           {/* Decorative: a small cluster of service icons, each drifting at its own pace. */}
           <div aria-hidden="true" className="grid grid-cols-3 gap-3 justify-self-start md:justify-self-end">
@@ -121,11 +139,20 @@ async function Categories() {
 function CategoryCard({ category, index }: { category: Category; index: number }) {
   const comingSoon = category.status === "ComingSoon";
   return (
-    <Card className={`group flex h-full flex-col gap-3 transition-transform duration-200 hover:-translate-y-0.5 ${comingSoon ? "bg-background/70" : ""}`}>
+    <Card className={`group relative flex h-full flex-col gap-3 transition-transform duration-200 hover:-translate-y-0.5 ${comingSoon ? "bg-background/70" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-3">
           <IconTile name={categoryIcon(category.slug, category.name)} tone={categoryTone(index)} motion="hover" />
-          <h3 className="text-base font-semibold">{category.name}</h3>
+          <h3 className="text-base font-semibold">
+            {comingSoon ? (
+              category.name
+            ) : (
+              // The whole card is the link's target.
+              <Link href={`/services/${category.slug}`} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary">
+                {category.name}
+              </Link>
+            )}
+          </h3>
         </div>
         {comingSoon ? <StatusBadge status="ComingSoon" /> : null}
       </div>

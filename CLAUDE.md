@@ -23,6 +23,8 @@
 - End-to-end tests must not fail sign-in repeatedly on shared sample accounts (lockout).
 - Prices: `PriceRules` data evaluated only by `IPricingManager`; never compute a price anywhere
   else, and never edit a price version in place (ADR 0006).
+- Consumer-facing totals come from `IServiceOfferManager` (search, compare, price page, quotes) so one
+  scope always gives one total; quotes are immutable snapshots (ADR 0008).
 - Cross-module calls go through small read-only contracts in `SharedKernel/ModuleContracts`;
   keep their implementations free of other modules' contracts to avoid dependency cycles.
 - Deployment: `infra/azure/deploy.sh` (Staging preview, ADR 0007). Never print or commit secrets.

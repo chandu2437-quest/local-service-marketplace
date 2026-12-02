@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/services/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublicService"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -692,6 +708,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolves a postal code or city to a place the marketplace knows. */
+        get: operations["ResolveLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Finds services by name or synonym and providers by name. */
+        get: operations["SearchText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/services/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Providers of one service near a place, each priced for the same scope. 'scope' is a JSON object of answers by field key. */
+        get: operations["SearchServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/services/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Up to three services of one kind, side by side for the same scope. 'serviceIds' is comma-separated. */
+        get: operations["CompareServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/services/{serviceId}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prices one service for a scope and add-ons. Nothing is saved. */
+        post: operations["PriceService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validates the scope and freezes the price as a quote that expires. */
+        post: operations["CreateQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quotes/{quoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -704,6 +838,14 @@ export interface components {
             category: components["schemas"]["CategoryResponse"];
             currentSchema: null | components["schemas"]["ServiceSchemaResponse"];
             currency: string;
+        };
+        CategoryMatchResponse: {
+            slug: string;
+            name: string;
+            description: string;
+            status: components["schemas"]["CategoryStatus"];
+            /** Format: int32 */
+            activeProviderCount: number | string;
         };
         CategoryResponse: {
             /** Format: uuid */
@@ -748,6 +890,13 @@ export interface components {
             typeKey: null | string;
             displayName: null | string;
             timeZoneId: null | string;
+        };
+        CreateQuoteRequest: {
+            /** Format: uuid */
+            serviceId: string;
+            location: null | string;
+            inputs: null | Record<string, never>;
+            addOns: null | string[];
         };
         DemoAccountResponse: {
             email: string;
@@ -806,10 +955,38 @@ export interface components {
             /** Format: int32 */
             recoveryCodesLeft: number | string;
         };
+        /** @enum {unknown} */
+        OfferPricing: "Priced" | "QuoteRequired" | "ScopeDiffers";
+        OfferProviderResponse: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            displayName: string;
+            typeKey: string;
+            typeName: string;
+            isVerified: boolean;
+            city: string;
+            region: string;
+            /** Format: int32 */
+            distanceMeters: number | string;
+            insideServiceArea: boolean;
+        };
+        OfferScopeResponse: {
+            categorySlug: string;
+            categoryName: string;
+            /** Format: int32 */
+            schemaVersion: number | string;
+            answers: components["schemas"]["ScopeAnswerResponse"][];
+        };
         OnboardingStepResponse: {
             key: string;
             title: string;
             done: boolean;
+        };
+        PlaceResponse: {
+            city: string;
+            region: string;
+            postalCode: string;
         };
         /** @enum {unknown} */
         PlatformRole: "None" | "Support" | "Admin";
@@ -883,6 +1060,13 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        ProviderMatchResponse: {
+            slug: string;
+            displayName: string;
+            typeName: string;
+            city: null | string;
+            region: null | string;
+        };
         ProviderMemberResponse: {
             /** Format: uuid */
             userId: string;
@@ -953,6 +1137,11 @@ export interface components {
             /** Format: int64 */
             amount: number | string;
         };
+        PublicServiceDetailsResponse: {
+            service: components["schemas"]["PublicServiceResponse"];
+            providerSlug: string;
+            providerName: string;
+        };
         PublicServiceResponse: {
             /** Format: uuid */
             id: string;
@@ -973,6 +1162,37 @@ export interface components {
         PublishServiceSchemaRequest: {
             pricingModelKey: null | string;
             inputSchema: null | components["schemas"]["InputSchemaDefinition"];
+        };
+        QuoteResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            serviceId: string;
+            serviceName: string;
+            providerName: string;
+            providerSlug: null | string;
+            categoryName: string;
+            /** Format: int32 */
+            durationMinutes: number | string;
+            scope: components["schemas"]["ScopeAnswerResponse"][];
+            addOns: string[];
+            lines: components["schemas"]["PriceLineResponse"][];
+            currency: string;
+            /** Format: int64 */
+            subtotal: number | string;
+            minimumApplied: boolean;
+            /** Format: int64 */
+            taxAmount: null | number | string;
+            /** Format: int64 */
+            total: number | string;
+            /** Format: int32 */
+            priceVersion: number | string;
+            place: components["schemas"]["PlaceResponse"];
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            expiresAtUtc: string;
+            isExpired: boolean;
         };
         ReasonRequest: {
             reason: null | string;
@@ -1020,6 +1240,14 @@ export interface components {
             licenseNumber: null | string;
             insuranceReference: null | string;
         };
+        ScopeAnswerResponse: {
+            key: string;
+            label: string;
+            value: string;
+            displayValue: string;
+        };
+        /** @enum {unknown} */
+        SearchSort: "Price" | "Distance" | null;
         ServiceAreaResponse: {
             city: string;
             region: string;
@@ -1027,6 +1255,12 @@ export interface components {
             countryCode: string;
             /** Format: int32 */
             serviceRadiusMeters: number | string;
+        };
+        ServiceComparisonResponse: {
+            scope: components["schemas"]["OfferScopeResponse"];
+            place: components["schemas"]["PlaceResponse"];
+            currency: string;
+            offers: components["schemas"]["ServiceOfferResponse"][];
         };
         ServiceDetailsResponse: {
             summary: components["schemas"]["ServiceSummaryResponse"];
@@ -1039,6 +1273,32 @@ export interface components {
             priceVersion: number | string;
             rowVersion: string;
         };
+        ServiceOfferResponse: {
+            /** Format: uuid */
+            serviceId: string;
+            name: string;
+            description: string;
+            /** Format: int32 */
+            durationMinutes: number | string;
+            pricing: components["schemas"]["OfferPricing"];
+            price: null | components["schemas"]["PriceBreakdownResponse"];
+            /** Format: int32 */
+            priceVersion: number | string;
+            addOns: components["schemas"]["PublicAddOnResponse"][];
+            selectedAddOns: string[];
+            provider: components["schemas"]["OfferProviderResponse"];
+        };
+        ServicePriceRequest: {
+            location: null | string;
+            inputs: null | Record<string, never>;
+            addOns: null | string[];
+        };
+        ServicePriceResponse: {
+            scope: components["schemas"]["OfferScopeResponse"];
+            place: components["schemas"]["PlaceResponse"];
+            currency: string;
+            offer: components["schemas"]["ServiceOfferResponse"];
+        };
         ServiceSchemaResponse: {
             /** Format: uuid */
             id: string;
@@ -1048,6 +1308,19 @@ export interface components {
             inputSchema: components["schemas"]["InputSchemaDefinition"];
             /** Format: date-time */
             publishedAtUtc: string;
+        };
+        ServiceSearchResponse: {
+            scope: components["schemas"]["OfferScopeResponse"];
+            place: components["schemas"]["PlaceResponse"];
+            currency: string;
+            priced: components["schemas"]["ServiceOfferResponse"][];
+            /** Format: int32 */
+            totalPriced: number | string;
+            nextCursor: null | string;
+            quoteRequired: components["schemas"]["ServiceOfferResponse"][];
+            includesNearby: boolean;
+            /** Format: int32 */
+            nearbyOutsideAreaCount: number | string;
         };
         /** @enum {unknown} */
         ServiceStatus: "Draft" | "Published" | "Archived";
@@ -1085,6 +1358,10 @@ export interface components {
         };
         SlugResponse: {
             slug: string;
+        };
+        TextSearchResponse: {
+            categories: components["schemas"]["CategoryMatchResponse"][];
+            providers: components["schemas"]["ProviderMatchResponse"][];
         };
         TokenResponse: {
             accessToken: string;
@@ -1343,6 +1620,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicServiceResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPublicService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicServiceDetailsResponse"];
                 };
             };
             /** @description Not Found */
@@ -2802,6 +3110,284 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ResolveLocation: {
+        parameters: {
+            query?: {
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchText: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextSearchResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchServices: {
+        parameters: {
+            query?: {
+                category?: string;
+                location?: string;
+                scope?: string;
+                providerType?: string;
+                maxTotal?: number | string;
+                sort?: components["schemas"]["SearchSort"];
+                nearby?: boolean;
+                cursor?: string;
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSearchResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompareServices: {
+        parameters: {
+            query?: {
+                serviceIds?: string;
+                location?: string;
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceComparisonResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PriceService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServicePriceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePriceResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
