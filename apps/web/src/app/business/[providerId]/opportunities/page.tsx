@@ -29,7 +29,7 @@ export default function OpportunitiesPage(props: PageProps<"/business/[providerI
 }
 
 async function Opportunities({ params, searchParams }: PageProps<"/business/[providerId]/opportunities">) {
-  requireRequestsEnabled();
+  await requireRequestsEnabled();
   const [{ providerId }, query] = await Promise.all([params, searchParams]);
   const path = `/business/${providerId}/opportunities`;
   const data = await loadOrNoAccess(async () => {

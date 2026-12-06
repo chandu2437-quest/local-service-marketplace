@@ -32,6 +32,17 @@ function read(name: keyof typeof schema.variables, problems: string[]): string {
   return value;
 }
 
+/**
+ * Feature switches alone. They are ordinary committed settings, so (unlike `env()`) this
+ * also works while pages are prerendered at build time, when deploy-supplied secrets are absent.
+ */
+export function featureFlags(): { customerRequests: boolean } {
+  const problems: string[] = [];
+  const customerRequests = read("FEATURE_CUSTOMER_REQUESTS", problems) === "true";
+  if (problems.length > 0) throw new Error(`Invalid environment configuration:\n- ${problems.join("\n- ")}`);
+  return { customerRequests };
+}
+
 let cached: Env | undefined;
 
 /** Validated configuration. Throws one error listing every missing or invalid variable. */

@@ -31,7 +31,7 @@ export default function MyRequestsPage() {
 }
 
 async function Requests() {
-  requireRequestsEnabled();
+  await requireRequestsEnabled();
   const requests = await listMyRequests("/account/requests");
   if (requests.length === 0)
     return (

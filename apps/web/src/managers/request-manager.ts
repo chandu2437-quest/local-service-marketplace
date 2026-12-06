@@ -1,14 +1,19 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import { env } from "@/config/env";
+import { connection } from "next/server";
+import { featureFlags } from "@/config/env";
 import { ApiError, marketplaceApi, unwrap } from "@/external-services/marketplace-api";
 import { requireAccessToken } from "@/managers/auth-manager";
 
 /** Whether customer requests are switched on for this deployment. */
-export const requestsEnabled = (): boolean => env().customerRequests;
+export const requestsEnabled = (): boolean => featureFlags().customerRequests;
 
-/** Pages of the feature answer "not found" while it is switched off. */
-export function requireRequestsEnabled(): void {
+/**
+ * Pages of the feature answer "not found" while it is switched off. Decided per visit,
+ * not when the page shell is built.
+ */
+export async function requireRequestsEnabled(): Promise<void> {
+  await connection();
   if (!requestsEnabled()) notFound();
 }
 

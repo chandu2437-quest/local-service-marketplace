@@ -43,7 +43,7 @@ export default function RequestPage(props: PageProps<"/requests/[requestId]">) {
 }
 
 async function RequestDetails({ params, searchParams }: PageProps<"/requests/[requestId]">) {
-  requireRequestsEnabled();
+  await requireRequestsEnabled();
   const [{ requestId }, query] = await Promise.all([params, searchParams]);
   const request = await getRequest(requestId, `/requests/${requestId}`);
   if (!request) notFound();

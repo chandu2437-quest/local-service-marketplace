@@ -21,7 +21,7 @@ export default function NewRequestPage(props: PageProps<"/requests/new">) {
 }
 
 async function NewRequest({ searchParams }: PageProps<"/requests/new">) {
-  requireRequestsEnabled();
+  await requireRequestsEnabled();
   const query = await searchParams;
   await requireUser("/requests/new");
   const { available } = await listCategories();
