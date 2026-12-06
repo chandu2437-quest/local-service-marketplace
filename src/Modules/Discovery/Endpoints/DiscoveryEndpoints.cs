@@ -133,6 +133,6 @@ internal static class DiscoveryEndpoints
             [.. q.Scope.Select(a => new ScopeAnswerResponse(a.Key, a.Label, a.Value, a.DisplayValue))], q.AddOns,
             [.. q.Lines.Select(l => new PriceLineResponse(l.Code, l.Label, l.Amount))],
             q.Currency, q.Subtotal, q.MinimumApplied, q.TaxAmount, q.Total, q.PriceVersion,
-            new PlaceResponse(q.City, q.Region, q.PostalCode), q.CreatedAtUtc, q.ExpiresAtUtc, view.IsExpired);
+            new PlaceResponse(q.City, q.Region, q.PostalCode), q.CreatedAtUtc, q.ExpiresAtUtc, view.IsExpired, q.SourceOfferId is not null);
     }
 }

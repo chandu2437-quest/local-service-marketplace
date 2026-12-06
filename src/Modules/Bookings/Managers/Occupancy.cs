@@ -58,7 +58,7 @@ internal sealed class BookingPaymentOutcomes(IBookingStore store, Occupancy occu
 
         booking.Status = BookingStatus.Confirmed;
         booking.UpdatedAtUtc = now;
-        outbox.Enqueue("booking.confirmed", new { bookingId = booking.Id, booking.ProviderId, booking.ConsumerUserId, booking.StartUtc });
+        outbox.Enqueue(BookingEvents.Confirmed, BookingEvents.Describe(booking));
         return PaymentAcceptance.Accepted;
     }
 

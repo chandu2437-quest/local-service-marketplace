@@ -52,8 +52,9 @@ public sealed record CreateQuoteRequest(Guid ServiceId, string? Location, IReadO
 /// <summary>A frozen price. Amounts are integer minor units in <c>Currency</c>.</summary>
 /// <param name="TaxAmount">Null until tax can be calculated at checkout.</param>
 /// <param name="ProviderSlug">Null when the provider is no longer publicly listed.</param>
+/// <param name="FromOffer">True when the price was agreed in a provider's offer on a request, not worked out from price rules.</param>
 public sealed record QuoteResponse(
     Guid Id, Guid ServiceId, string ServiceName, string ProviderName, string? ProviderSlug, string CategoryName, int DurationMinutes,
     IReadOnlyList<ScopeAnswerResponse> Scope, IReadOnlyList<string> AddOns, IReadOnlyList<PriceLineResponse> Lines,
     string Currency, long Subtotal, bool MinimumApplied, long? TaxAmount, long Total, int PriceVersion,
-    PlaceResponse Place, DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc, bool IsExpired);
+    PlaceResponse Place, DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc, bool IsExpired, bool FromOffer);

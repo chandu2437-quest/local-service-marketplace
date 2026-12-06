@@ -238,8 +238,18 @@ internal sealed class ServiceManager(
 }
 
 /// <summary>What other modules may ask about service menus. Read-only and free of other module dependencies.</summary>
-internal sealed class ServiceCatalog(IServiceStore services) : IServiceCatalog
+internal sealed class ServiceCatalog(IServiceStore services, ICatalogStore catalog) : IServiceCatalog
 {
     public Task<int> CountPublishedServicesAsync(Guid providerId, CancellationToken cancellationToken) =>
         services.CountPublishedAsync(providerId, cancellationToken);
+
+    public async Task<CategoryRef?> FindOpenCategoryAsync(Guid categoryId, CancellationToken cancellationToken) =>
+        await catalog.FindCategoryAsync(categoryId, cancellationToken) is { Status: CategoryStatus.Active } category
+            ? new CategoryRef(category.Id, category.Slug, category.Name)
+            : null;
+
+    public async Task<IReadOnlyList<PublishedServiceRef>> ListPublishedInCategoryAsync(Guid categoryId, IReadOnlyCollection<Guid> providerIds, CancellationToken cancellationToken) =>
+        [.. (await services.ListPublishedInCategoryAsync(categoryId, providerIds, cancellationToken))
+            .Where(r => r.CategoryStatus == CategoryStatus.Active)
+            .Select(r => new PublishedServiceRef(r.Service.Id, r.Service.ProviderId, r.Service.CategoryId, r.Service.Name, r.Service.DurationMinutes))];
 }

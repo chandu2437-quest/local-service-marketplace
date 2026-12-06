@@ -61,6 +61,12 @@ public sealed class MarketplaceApi : IAsyncLifetime
             builder.UseSetting("Auth:RequireAdminMfa", "true"); // as in staging and production
             builder.UseSetting("RateLimit:RequestsPerMinute", "100000");
             builder.UseSetting("RateLimit:AuthRequestsPerMinute", "100000");
+            // Background work is run by hand in tests (DispatchOutboxAsync, SweepRequestsAsync), so results do not depend on timing.
+            builder.UseSetting("Outbox:PollSeconds", "0");
+            builder.UseSetting("Outbox:MaxAttempts", "3");
+            builder.UseSetting("Requests:SweepSeconds", "0");
+            builder.UseSetting("Requests:InitialMatchCount", "3");
+            builder.UseSetting("Requests:MaxMatchCount", "5");
         });
         _ = _factory.Server; // start the host: migrates and seeds
     }
@@ -82,6 +88,27 @@ public sealed class MarketplaceApi : IAsyncLifetime
     }
 
     public HttpClient Anonymous() => _factory.CreateClient();
+
+    /// <summary>Delivers queued outbox events now (notifications and follow-up work). Returns how many were handled.</summary>
+    public Task<int> DispatchOutboxAsync() =>
+        Services.GetRequiredService<Marketplace.SharedKernel.Messaging.IOutboxDispatcher>().DispatchPendingAsync(CancellationToken.None);
+
+    /// <summary>Runs the request maintenance sweep now, as the background service would.</summary>
+    public async Task<int> SweepRequestsAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ActorContext>().BecomeSystem();
+        return await scope.ServiceProvider.GetRequiredService<Marketplace.Modules.Requests.Managers.IRequestMaintenance>().SweepAsync(CancellationToken.None);
+    }
+
+    /// <summary>Subjects of the emails the sandbox holds for an address, newest first.</summary>
+    public async Task<IReadOnlyList<string>> EmailSubjectsAsync(string email) =>
+        [.. (await Services.GetRequiredService<Marketplace.Infrastructure.ExternalServices.ISandboxMailbox>().ListAsync(email, 50, CancellationToken.None))
+            .Select(message => message.Subject)];
+
+    public async Task<IReadOnlyList<string>> EmailBodiesAsync(string email) =>
+        [.. (await Services.GetRequiredService<Marketplace.Infrastructure.ExternalServices.ISandboxMailbox>().ListAsync(email, 50, CancellationToken.None))
+            .Select(message => message.TextBody)];
 
     /// <summary>
     /// A second host on the same database that takes payments through the Stripe adapter,

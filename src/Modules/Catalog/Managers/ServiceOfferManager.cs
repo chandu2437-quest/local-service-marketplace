@@ -4,6 +4,7 @@ using Marketplace.Modules.Catalog.DataAccess;
 using Marketplace.Modules.Pricing.BusinessObjects;
 using Marketplace.Modules.Pricing.Managers;
 using Marketplace.SharedKernel.Errors;
+using Marketplace.SharedKernel.ModuleContracts;
 
 namespace Marketplace.Modules.Catalog.Managers;
 
@@ -25,10 +26,46 @@ public interface IServiceOfferManager
     /// <summary>One service priced for a scope and chosen add-ons, against the questions it was written for.</summary>
     Task<ScopedOffers> PriceServiceAsync(Guid serviceId, IReadOnlyDictionary<string, JsonElement>? inputs,
         IReadOnlyCollection<string>? addOns, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Freezes a price a provider offered for a customer's request and the customer accepted,
+    /// as a quote for the signed-in customer. The price is the provider's own, so it works for
+    /// quote-only services too; it is valid for as long as the offer is.
+    /// </summary>
+    Task<QuoteSnapshot> QuoteAgreedPriceAsync(AgreedPrice agreed, CancellationToken cancellationToken);
 }
 
-internal sealed class ServiceOfferManager(IServiceStore services, ICatalogStore catalog, IPricingManager pricing) : IServiceOfferManager
+/// <summary>An accepted offer, as needed to freeze its price. The place is approximate (postal code level).</summary>
+public sealed record AgreedPrice(
+    Guid OfferId, Guid ServiceId, long Amount, int DurationMinutes, string Request, string? Included, string? Exclusions,
+    string PostalCode, string City, string Region, DateTimeOffset ValidUntilUtc);
+
+internal sealed class ServiceOfferManager(
+    IServiceStore services, ICatalogStore catalog, IPricingManager pricing, IQuoteManager quotes, IProviderDirectory providers) : IServiceOfferManager
 {
+    public async Task<QuoteSnapshot> QuoteAgreedPriceAsync(AgreedPrice agreed, CancellationToken cancellationToken)
+    {
+        var record = (await services.ListPublishedAsync([agreed.ServiceId], cancellationToken)).FirstOrDefault();
+        var provider = record is null ? null : await providers.FindAsync(record.Service.ProviderId, cancellationToken);
+        if (record is null || record.CategoryStatus != CategoryStatus.Active || provider is not { IsActive: true })
+            throw Errors.Conflict("This provider no longer offers that service, so the offer cannot be accepted.");
+
+        var errors = new ValidationErrors();
+        var price = pricing.Stated(agreed.Amount, "Agreed price", "amount", errors);
+        errors.ThrowIfAny();
+
+        var scope = new List<QuoteScopeLine> { new("request", "What you asked for", agreed.Request, agreed.Request) };
+        if (!string.IsNullOrWhiteSpace(agreed.Included)) scope.Add(new("included", "Included", agreed.Included, agreed.Included));
+        if (!string.IsNullOrWhiteSpace(agreed.Exclusions)) scope.Add(new("exclusions", "Not included", agreed.Exclusions, agreed.Exclusions));
+        return await quotes.CreateAsync(new NewQuote(
+            record.Service.Id, provider.Id, record.Service.CategoryId, PriceVersionId: null, record.Service.CurrentPriceVersion,
+            record.Service.Name, provider.DisplayName, record.CategoryName, agreed.DurationMinutes,
+            scope, new Dictionary<string, object>(), [], price, agreed.PostalCode, agreed.City, agreed.Region)
+        {
+            SourceOfferId = agreed.OfferId, ExpiresAtUtc = agreed.ValidUntilUtc,
+        }, cancellationToken);
+    }
+
     public async Task<ScopedOffers> PriceCategoryAsync(string categorySlug, IReadOnlyDictionary<string, JsonElement>? inputs,
         IReadOnlyCollection<Guid> providerIds, CancellationToken cancellationToken)
     {

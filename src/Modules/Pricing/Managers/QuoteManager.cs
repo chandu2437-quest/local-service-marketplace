@@ -34,6 +34,7 @@ internal sealed class QuoteManager(IQuoteStore store, ICurrentActor actor, IOpti
         {
             Id = Guid.CreateVersion7(), ServiceId = input.ServiceId, ProviderId = input.ProviderId, CategoryId = input.CategoryId,
             PriceVersionId = input.PriceVersionId, PriceVersion = input.PriceVersion, ConsumerUserId = actor.UserId,
+            SourceOfferId = input.SourceOfferId,
             ServiceName = input.ServiceName, ProviderName = input.ProviderName, CategoryName = input.CategoryName,
             DurationMinutes = input.DurationMinutes,
             ScopeJson = JsonSerializer.Serialize(input.Scope, Json), InputsJson = JsonSerializer.Serialize(input.Inputs, Json),
@@ -41,7 +42,7 @@ internal sealed class QuoteManager(IQuoteStore store, ICurrentActor actor, IOpti
             Currency = input.Price.Currency, Subtotal = input.Price.Subtotal, MinimumApplied = input.Price.MinimumApplied,
             TaxAmount = null, Total = input.Price.Total,
             PostalCode = input.PostalCode, City = input.City, Region = input.Region,
-            CreatedAtUtc = now, ExpiresAtUtc = now.AddMinutes(options.Value.QuoteValidMinutes),
+            CreatedAtUtc = now, ExpiresAtUtc = input.ExpiresAtUtc ?? now.AddMinutes(options.Value.QuoteValidMinutes),
         };
         store.Add(quote);
         await store.SaveAsync(cancellationToken);
@@ -63,5 +64,6 @@ internal sealed class QuoteManager(IQuoteStore store, ICurrentActor actor, IOpti
         JsonSerializer.Deserialize<List<QuoteScopeLine>>(q.ScopeJson, Json) ?? [],
         JsonSerializer.Deserialize<List<string>>(q.AddOnsJson, Json) ?? [],
         JsonSerializer.Deserialize<List<PriceLine>>(q.LinesJson, Json) ?? [],
-        q.Currency, q.Subtotal, q.MinimumApplied, q.TaxAmount, q.Total, q.PostalCode, q.City, q.Region, q.CreatedAtUtc, q.ExpiresAtUtc);
+        q.Currency, q.Subtotal, q.MinimumApplied, q.TaxAmount, q.Total, q.PostalCode, q.City, q.Region, q.CreatedAtUtc, q.ExpiresAtUtc)
+        { SourceOfferId = q.SourceOfferId };
 }

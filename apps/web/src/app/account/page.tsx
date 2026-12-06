@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/managers/auth-manager";
+import { requestsEnabled } from "@/managers/request-manager";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -59,6 +60,11 @@ async function Account() {
           <ButtonLink href="/account/bookings" variant="secondary">
             Your bookings
           </ButtonLink>
+          {requestsEnabled() ? (
+            <ButtonLink href="/account/requests" variant="secondary">
+              Your requests
+            </ButtonLink>
+          ) : null}
           <ButtonLink href="/business" variant="secondary">
             Your businesses
           </ButtonLink>

@@ -18,8 +18,12 @@ namespace Marketplace.Modules.Bookings.Managers;
 
 public interface IBookingManager
 {
-    /// <summary>The start times a consumer can choose for a service on the given local days. Public.</summary>
-    Task<ServiceAvailability> GetAvailabilityAsync(Guid serviceId, DateOnly? from, int? days, CancellationToken cancellationToken);
+    /// <summary>
+    /// The start times a consumer can choose for a service on the given local days. Public.
+    /// With the quote of an accepted offer (readable by the caller), the times fit the job
+    /// length agreed in that offer, and a quote-only service can be booked at the agreed price.
+    /// </summary>
+    Task<ServiceAvailability> GetAvailabilityAsync(Guid serviceId, DateOnly? from, int? days, Guid? quoteId, CancellationToken cancellationToken);
     /// <summary>Reserves a time for a quote for a few minutes. Fails with 409 when someone else has it.</summary>
     Task<HoldInfo> CreateHoldAsync(Guid quoteId, DateTimeOffset startUtc, CancellationToken cancellationToken);
     Task ReleaseHoldAsync(Guid holdId, CancellationToken cancellationToken);
@@ -35,7 +39,7 @@ public interface IBookingManager
 
 internal sealed class BookingManager(
     IBookingStore store, Occupancy occupancy, IAddressProtector protector, IQuoteManager quotes, IServiceManager services,
-    IPaymentManager payments, IPayoutManager payouts, ICurrentActor actor, IAuditLog audit, IOutbox outbox,
+    IPaymentManager payments, IPayoutManager payouts, IEnumerable<IQuoteUseGuard> quoteGuards, ICurrentActor actor, IAuditLog audit, IOutbox outbox,
     IOptions<BookingsOptions> options, IOptions<PaymentsOptions> paymentOptions, TimeProvider clock)
     : IBookingManager
 {
@@ -46,27 +50,43 @@ internal sealed class BookingManager(
 
     // ---- availability ---------------------------------------------------------------------
 
-    public async Task<ServiceAvailability> GetAvailabilityAsync(Guid serviceId, DateOnly? from, int? days, CancellationToken cancellationToken)
+    public async Task<ServiceAvailability> GetAvailabilityAsync(Guid serviceId, DateOnly? from, int? days, Guid? quoteId, CancellationToken cancellationToken)
     {
         var (service, provider) = await services.GetPublicAsync(serviceId, cancellationToken);
+        var agreed = quoteId is { } id ? await AgreedPriceAsync(id, serviceId, cancellationToken) : null;
+        var duration = agreed?.DurationMinutes ?? service.DurationMinutes;
         var zone = Zone(provider.TimeZoneId);
         var now = clock.GetUtcNow();
         var first = from ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         var count = Math.Clamp(days ?? 7, 1, MaxSlotDays);
 
         var windows = await WindowsAsync(provider.Id, cancellationToken);
-        var reason = service.RequiresQuote ? "This service is priced by quote, so it cannot be booked online yet."
+        var reason = service.RequiresQuote && agreed is null ? "This service is priced by quote. Post a request to get a price from the provider."
             : !await payouts.IsReadyAsync(provider.Id, cancellationToken) ? "This provider is not taking online bookings yet."
             : windows.Count == 0 ? "This provider has not set their working hours yet."
             : null;
-        if (reason is not null) return new ServiceAvailability(false, reason, provider.TimeZoneId, service.DurationMinutes, []);
+        if (reason is not null) return new ServiceAvailability(false, reason, provider.TimeZoneId, duration, []);
 
         var buffer = await occupancy.BufferAsync(provider.Id, cancellationToken);
         var rangeStart = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-1);
         var busy = await store.ListBusyAsync(provider.Id, rangeStart, rangeStart.AddDays(count + 2), now, null, null, cancellationToken);
-        var slotDays = ScheduleRules.Slots(first, count, service.DurationMinutes, windows, busy, zone, now,
+        var slotDays = ScheduleRules.Slots(first, count, duration, windows, busy, zone, now,
             new SlotRules(Settings.SlotIntervalMinutes, Settings.MinLeadMinutes, Settings.MaxAdvanceDays, buffer));
-        return new ServiceAvailability(true, null, provider.TimeZoneId, service.DurationMinutes, slotDays);
+        return new ServiceAvailability(true, null, provider.TimeZoneId, duration, slotDays);
+    }
+
+    /// <summary>The quote of an accepted offer for this service, if the caller may read it; otherwise null.</summary>
+    private async Task<QuoteSnapshot?> AgreedPriceAsync(Guid quoteId, Guid serviceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var quote = await quotes.GetAsync(quoteId, cancellationToken);
+            return quote.ServiceId == serviceId && quote.SourceOfferId is not null ? quote : null;
+        }
+        catch (MarketplaceException e) when (e.Status == 404)
+        {
+            return null;
+        }
     }
 
     // ---- holds ----------------------------------------------------------------------------
@@ -216,7 +236,7 @@ internal sealed class BookingManager(
         booking.CancelledByUserId = actor.UserId;
         var refund = BookingRules.RefundsOnCancel(role, booking.StartUtc, now, Settings.FreeCancellationHours);
         audit.Record("booking.cancelled", "Booking", booking.Id.ToString(), booking.CancellationReason, new { by = role.ToString(), refund });
-        outbox.Enqueue("booking.cancelled", new { bookingId = booking.Id, by = role.ToString() });
+        outbox.Enqueue(BookingEvents.Cancelled, BookingEvents.Describe(booking, by: role.ToString()));
         // Saves the cancellation, with the refund when one is due.
         if (refund) await payments.RefundInFullAsync(booking.Id, cancellationToken);
         else await store.SaveAsync(cancellationToken);
@@ -286,6 +306,10 @@ internal sealed class BookingManager(
             throw NotBookable("This service is no longer offered.");
         }
         if (!await payouts.IsReadyAsync(provider.Id, cancellationToken)) throw NotBookable("This provider is not taking online bookings yet.");
+        // A price agreed in an offer stands only while that offer is still the accepted one.
+        if (quote.SourceOfferId is { } offerId)
+            foreach (var guard in quoteGuards)
+                if (await guard.WhyUnusableAsync(quote.Id, offerId, cancellationToken) is { } reason) throw NotBookable(reason);
         return provider;
     }
 

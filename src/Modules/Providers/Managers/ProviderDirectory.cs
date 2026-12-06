@@ -23,6 +23,9 @@ internal sealed class ProviderDirectory(IProviderStore store) : IProviderDirecto
     public Task<IReadOnlySet<Guid>> FilterActiveAsync(IReadOnlyCollection<Guid> providerIds, CancellationToken cancellationToken) =>
         store.FilterActiveAsync(providerIds, cancellationToken);
 
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> ListOwnersAsync(IReadOnlyCollection<Guid> providerIds, CancellationToken cancellationToken) =>
+        store.ListOwnersAsync(providerIds, cancellationToken);
+
     private static ProviderRef? ToRef(Provider? p) =>
         p is null ? null : new ProviderRef(p.Id, p.Slug, p.DisplayName, p.Status == ProviderStatus.Active) { TimeZoneId = p.TimeZoneId };
 }

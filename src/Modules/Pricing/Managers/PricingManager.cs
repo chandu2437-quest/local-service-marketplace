@@ -16,6 +16,11 @@ public interface IPricingManager
     PriceBreakdown Calculate(PriceRules rules, IReadOnlyDictionary<string, ScopeValue> inputs,
         IReadOnlyCollection<string> selectedAddOns, Func<string, string> fieldLabel);
     long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields);
+    /// <summary>
+    /// A price a provider stated themselves (an offer on a customer request), as a breakdown
+    /// with one line. Reports an amount that cannot be charged on <paramref name="field"/>.
+    /// </summary>
+    PriceBreakdown Stated(long amount, string label, string field, ValidationErrors errors);
 }
 
 internal sealed class PricingManager(IOptions<PricingOptions> options) : IPricingManager
@@ -31,4 +36,12 @@ internal sealed class PricingManager(IOptions<PricingOptions> options) : IPricin
 
     public long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields) =>
         PriceCalculator.StartingAmount(rules, fields);
+
+    public PriceBreakdown Stated(long amount, string label, string field, ValidationErrors errors)
+    {
+        if (amount is <= 0 or > PriceRulesValidator.MaxAmount) errors.Add(field, "Enter a price above zero.");
+        return new PriceBreakdown(Currency, [new PriceLine(StatedPriceLine, label, amount)], amount, MinimumApplied: false, amount);
+    }
+
+    public const string StatedPriceLine = "offer";
 }

@@ -17,14 +17,14 @@ internal static class BookingEndpoints
     {
         // ---- Public: when can this service be done? ---------------------------------------
         endpoints.MapGet("/services/{serviceId:guid}/slots", async Task<Ok<ServiceAvailabilityResponse>> (
-                Guid serviceId, DateOnly? from, int? days, IBookingManager manager, CancellationToken ct) =>
+                Guid serviceId, DateOnly? from, int? days, Guid? quoteId, IBookingManager manager, CancellationToken ct) =>
             {
-                var a = await manager.GetAvailabilityAsync(serviceId, from, days, ct);
+                var a = await manager.GetAvailabilityAsync(serviceId, from, days, quoteId, ct);
                 return TypedResults.Ok(new ServiceAvailabilityResponse(a.Bookable, a.NotBookableReason, a.TimeZoneId, a.DurationMinutes,
                     [.. a.Days.Select(d => new SlotDayResponse(d.Date, [.. d.Slots.Select(s => new SlotResponse(s.StartUtc, s.EndUtc, s.LocalTime))]))]));
             })
             .WithName("GetServiceSlots").WithTags("Bookings")
-            .WithSummary("Start times a consumer can choose, by local day of the provider. 'from' defaults to today; up to 14 days.")
+            .WithSummary("Start times a consumer can choose, by local day of the provider. 'from' defaults to today; up to 14 days. Pass the quoteId of an accepted offer to get times for the job length agreed in it.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         // ---- Consumer ----------------------------------------------------------------------

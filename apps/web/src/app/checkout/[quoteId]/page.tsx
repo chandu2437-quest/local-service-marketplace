@@ -39,15 +39,17 @@ async function Checkout({ params, searchParams }: PageProps<"/checkout/[quoteId]
     return (
       <Page title={title}>
         <EmptyState
-          title="This saved price has expired"
-          description="Prices may have changed since. Get a fresh price to book."
-          action={<ButtonLink href={`/quote?service=${quote.serviceId}`}>Get a fresh price</ButtonLink>}
+          title={quote.fromOffer ? "This offer has run out" : "This saved price has expired"}
+          description={quote.fromOffer ? "The provider's offer was valid for a limited time. Your request shows your other offers." : "Prices may have changed since. Get a fresh price to book."}
+          action={
+            quote.fromOffer ? <ButtonLink href="/account/requests">Your requests</ButtonLink> : <ButtonLink href={`/quote?service=${quote.serviceId}`}>Get a fresh price</ButtonLink>
+          }
         />
       </Page>
     );
 
   const from = isCalendarDate(first(query.from)) ? first(query.from) : undefined;
-  const availability = await getSlots(quote.serviceId, from, daysShown);
+  const availability = await getSlots(quote.serviceId, from, daysShown, quote.fromOffer ? { quoteId, returnTo: path } : undefined);
   const firstDay = availability.days[0]?.date;
   const days: SlotDayChoice[] = availability.days.map((day) => ({
     date: day.date,

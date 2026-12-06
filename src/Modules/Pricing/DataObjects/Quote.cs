@@ -15,7 +15,10 @@ public sealed class Quote
     public Guid ServiceId { get; set; }
     public Guid ProviderId { get; set; }
     public Guid CategoryId { get; set; }
-    public Guid PriceVersionId { get; set; }
+    /// <summary>Null when the provider stated the price themselves (an accepted offer) instead of price rules producing it.</summary>
+    public Guid? PriceVersionId { get; set; }
+    /// <summary>The accepted offer the price comes from, if any.</summary>
+    public Guid? SourceOfferId { get; set; }
     public int PriceVersion { get; set; }
     /// <summary>Null when a guest asked.</summary>
     public Guid? ConsumerUserId { get; set; }
@@ -63,5 +66,6 @@ internal sealed class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         builder.Property(q => q.Region).HasMaxLength(100);
         builder.HasIndex(q => new { q.ConsumerUserId, q.CreatedAtUtc });
         builder.HasIndex(q => new { q.ProviderId, q.CreatedAtUtc });
+        builder.HasIndex(q => q.SourceOfferId).IsUnique().HasFilter("[SourceOfferId] IS NOT NULL");
     }
 }

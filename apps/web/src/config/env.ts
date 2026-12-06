@@ -12,6 +12,8 @@ export type Env = {
   apiBaseUrl: string;
   sessionCookieName: string;
   sessionSecret: string;
+  /** Customer requests and provider offers. The API has the same flag; they must agree. */
+  customerRequests: boolean;
 };
 
 type Rule = { type: string; minLength?: number };
@@ -24,9 +26,21 @@ function read(name: keyof typeof schema.variables, problems: string[]): string {
     return "";
   }
   if (rule.type === "url" && !URL.canParse(value)) problems.push(`${name} must be an absolute URL.`);
+  if (rule.type === "boolean" && value !== "true" && value !== "false") problems.push(`${name} must be true or false.`);
   if (rule.minLength && value.length < rule.minLength)
     problems.push(`${name} must be at least ${rule.minLength} characters.`);
   return value;
+}
+
+/**
+ * Feature switches alone. They are ordinary committed settings, so (unlike `env()`) this
+ * also works while pages are prerendered at build time, when deploy-supplied secrets are absent.
+ */
+export function featureFlags(): { customerRequests: boolean } {
+  const problems: string[] = [];
+  const customerRequests = read("FEATURE_CUSTOMER_REQUESTS", problems) === "true";
+  if (problems.length > 0) throw new Error(`Invalid environment configuration:\n- ${problems.join("\n- ")}`);
+  return { customerRequests };
 }
 
 let cached: Env | undefined;
@@ -45,6 +59,7 @@ export function env(): Env {
     apiBaseUrl: read("API_BASE_URL", problems),
     sessionCookieName: read("SESSION_COOKIE_NAME", problems),
     sessionSecret: read("SESSION_SECRET", problems),
+    customerRequests: read("FEATURE_CUSTOMER_REQUESTS", problems) === "true",
   };
   if (problems.length > 0)
     throw new Error(`Invalid environment configuration:\n- ${problems.join("\n- ")}`);

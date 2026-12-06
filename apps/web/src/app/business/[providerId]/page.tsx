@@ -6,6 +6,7 @@ import { roleLabel } from "@/business-objects/user";
 import { SubmitForReviewForm } from "@/components/business/forms";
 import { BackLink, NoBusinessAccess, noticeText } from "@/components/business/shared";
 import { ButtonLink } from "@/components/ui/button";
+import { requestsEnabled } from "@/managers/request-manager";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/form";
 import { Page } from "@/components/ui/page";
@@ -114,6 +115,18 @@ async function Dashboard({ params, searchParams }: PageProps<"/business/[provide
             </ButtonLink>
           </div>
         </Card>
+
+        {requestsEnabled() ? (
+          <Card>
+            <h2 className="text-base font-semibold">Requests from customers</h2>
+            <p className="mt-2 text-sm text-muted">Jobs customers nearby have described. Send a price and win the booking.</p>
+            <div className="mt-3">
+              <ButtonLink href={`/business/${providerId}/opportunities`} variant="secondary">
+                See requests
+              </ButtonLink>
+            </div>
+          </Card>
+        ) : null}
 
         <Card>
           <h2 className="text-base font-semibold">Services</h2>

@@ -191,14 +191,50 @@ deployed to the Azure preview.
 
 Test counts on 2026-12-02: 158 unit, 124 integration, 136 web unit, 94 end-to-end.
 
-## Sprint 5: Requests — next
+## Sprint 5: Requests — complete
 
-Matching, offers, notifications. Acceptance: only one accepted offer.
+Blueprint acceptance: *matching, offers, notifications; only one accepted offer.*
+
+Before starting, Sprint 4's acceptance was re-verified: pull request #2 (Stripe) passed
+all CI jobs on the Sprint 4 code and was merged.
+
+| Acceptance | Evidence |
+|---|---|
+| Only one accepted offer | `RequestTests.A_request_gets_offers_and_exactly_one_can_be_accepted_booked_and_paid` (ten acceptances of two offers at once, one accepted; unique index `UX_Offers_OneAcceptedPerRequest`) |
+| Matching: a few qualified providers, widened when nobody answers | `RequestTests.An_unanswered_request_is_widened...`, `A_request_nobody_can_serve_yet...`; `RequestRulesTests.Verified_providers_are_invited_first...` |
+| Request receives offers; providers never see who asked | Same first test; e2e `a customer posts a request, accepts a provider's offer and books it` |
+| Offers expire and cannot change once accepted; consumer can withdraw before acceptance | `RequestTests.Offers_can_be_declined_withdrawn_and_expire...`; `RequestRulesTests` (lifecycle) |
+| Accepted offer kept until it runs out or is released | `RequestTests.Releasing_the_accepted_offer_stops_its_price_being_booked...` |
+| Notifications from the outbox, once each, retried on failure | `RequestTests` (emails asserted), `An_event_that_keeps_failing_is_retried_then_set_aside...`; `NotificationTemplatesTests` |
+
+Delivered:
+
+- Requests and Notifications modules and the outbox dispatcher (ADR 0011). Migration
+  `RequestsOffersAndNotifications`.
+- API: `POST, GET /v1/requests`, `GET /v1/requests/{id}`, `POST .../withdraw`,
+  `POST /v1/requests/{id}/offers`; `POST /v1/offers/{id}/accept`, `/decline`, `/release`;
+  provider opportunities (list, details, dismiss) and offer withdrawal. The slot list
+  accepts `quoteId`.
+- Web: post a request, compare and accept offers, "Your requests", and for businesses
+  "Requests from customers" with the offer form. Links from the home page, quote-only
+  search results, the account page and the business page.
+- Emails about requests, offers and bookings (booking emails were left open in Sprint 4).
+- New settings `Requests:*`, `Outbox:*`, `Notifications:SiteUrl` (set by the deploy
+  script) and the web's `FEATURE_CUSTOMER_REQUESTS`.
+
+Test counts on 2026-12-06: 187 unit, 131 integration, 140 web unit, 98 end-to-end.
+
+Open: messages between consumer and provider, photos, email opt-out and SMS, a staff view
+of requests, more than one application instance (ADR 0011); the request settings are
+defaults for the founder to review.
+
+## Sprint 6: Operations — next
+
 Before starting, re-run the checks in the README ("Check everything").
 
-## Sprints 6-7 — not started
+## Sprint 7 — not started
 
-6 Operations, 7 Pilot.
+7 Pilot.
 
 ## Open decisions (founder)
 

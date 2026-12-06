@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\Marketplace.SharedKernel\Marketplace.SharedKernel.csproj" />
+    <ProjectReference Include="..\Catalog\Marketplace.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Pricing\Marketplace.Modules.Pricing.csproj" />
+    <ProjectReference Include="..\Payments\Marketplace.Modules.Payments.csproj" />
+    <InternalsVisibleTo Include="Marketplace.UnitTests" />
+  </ItemGroup>
+</Project>
