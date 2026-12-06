@@ -4,6 +4,7 @@ using Marketplace.Modules.Identity.DataObjects;
 using Marketplace.Modules.Payments.DataObjects;
 using Marketplace.Modules.Pricing.DataObjects;
 using Marketplace.Modules.Providers.DataObjects;
+using Marketplace.Modules.Requests.DataObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Marketplace.Infrastructure.Persistence;
@@ -44,6 +45,20 @@ internal static class CrossModuleRelationships
             booking.HasOne<Provider>().WithMany().HasForeignKey(b => b.ProviderId).OnDelete(DeleteBehavior.Restrict);
             booking.HasOne<User>().WithMany().HasForeignKey(b => b.ConsumerUserId).OnDelete(DeleteBehavior.Restrict);
         });
+        // Requests, the providers invited to them and their offers.
+        modelBuilder.Entity<ServiceRequest>(request =>
+        {
+            request.HasOne<User>().WithMany().HasForeignKey(r => r.ConsumerUserId).OnDelete(DeleteBehavior.Restrict);
+            request.HasOne<Category>().WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<RequestMatch>().HasOne<Provider>().WithMany().HasForeignKey(m => m.ProviderId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<Offer>(offer =>
+        {
+            offer.HasOne<Provider>().WithMany().HasForeignKey(o => o.ProviderId).OnDelete(DeleteBehavior.Restrict);
+            offer.HasOne<Service>().WithMany().HasForeignKey(o => o.ServiceId).OnDelete(DeleteBehavior.Restrict);
+            offer.HasOne<Quote>().WithMany().HasForeignKey(o => o.QuoteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<Payment>().HasOne<Booking>().WithMany().HasForeignKey(p => p.BookingId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<PayoutAccount>().HasOne<Provider>().WithMany().HasForeignKey(a => a.ProviderId).OnDelete(DeleteBehavior.Cascade);
         foreach (var tenantRow in new[] { typeof(ProviderSchedule), typeof(AvailabilityWindow), typeof(TimeBlock) })

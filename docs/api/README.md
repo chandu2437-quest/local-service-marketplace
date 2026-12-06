@@ -40,6 +40,8 @@
 | Provider calendar | `GET, PUT /v1/provider/organizations/{providerId}/calendar`; `POST .../calendar/time-off`; `DELETE /v1/provider/time-off/{id}`; `GET .../bookings`; `POST /v1/provider/bookings/{bookingId}/start`, `/complete` | Member |
 | Payments | `GET /v1/provider/organizations/{providerId}/payouts`, `POST .../payouts/onboarding` | Member to view, Owner to start |
 | Payments | `POST /v1/webhooks/payments` (signed with `X-Payment-Signature` for the sandbox, `Stripe-Signature` for Stripe); `GET /v1/payments/bookings/{bookingId}/page` (the processor's hosted payment page, null with the sandbox); `POST /v1/payments/sandbox/bookings/{bookingId}/simulate` (sandbox processor only) | Processor; the booking's consumer |
+| Requests | `POST, GET /v1/requests`; `GET /v1/requests/{requestId}`; `POST .../withdraw`; `POST /v1/offers/{offerId}/accept`, `/decline`, `/release` | Signed in; a request is visible to the consumer who made it and to staff |
+| Requests | `POST /v1/requests/{requestId}/offers`; `GET /v1/provider/organizations/{providerId}/opportunities`, `/{requestId}`; `POST .../{requestId}/dismiss`; `POST /v1/provider/organizations/{providerId}/offers/{offerId}/withdraw` | Owner of an invited provider |
 | Identity | `GET /v1/me` | Signed in |
 | Provider portal | `GET, POST /v1/provider/organizations`; `GET, PUT /{providerId}`; `GET, POST /{providerId}/members`; `DELETE /{providerId}/members/{userId}` | Member (Owner to manage) |
 | Onboarding | `GET /v1/provider/organizations/{providerId}/onboarding`; `PUT .../service-area`, `.../verification`, `.../slug`; `POST .../submit` | Owner |

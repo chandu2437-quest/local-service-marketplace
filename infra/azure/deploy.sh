@@ -167,7 +167,7 @@ az webapp config appsettings set -g "$RG" -n "$API_APP" -o none --settings \
   WEBSITES_PORT=8080 "ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENV}" \
   "Database__ConnectionString=${DB_CONNECTION}" Database__MigrateOnStartup=true Database__SeedDemoData=true \
   "Auth__SigningKey=${SIGNING_KEY}" \
-  "Payments__WebhookSecret=${WEBHOOK_SECRET}" "Payments__ReturnBaseUrl=${SITE_URL}" "Bookings__AddressEncryptionKey=${ADDRESS_KEY}" \
+  "Payments__WebhookSecret=${WEBHOOK_SECRET}" "Payments__ReturnBaseUrl=${SITE_URL}" "Notifications__SiteUrl=${SITE_URL}" "Bookings__AddressEncryptionKey=${ADDRESS_KEY}" \
   Email__Provider=AzureCommunicationServices "Email__ConnectionString=${EMAIL_CONNECTION}" "Email__FromAddress=${FROM_ADDRESS}" \
   "WebClient__AllowedOrigins__0=${SITE_URL}"
 az webapp config set -g "$RG" -n "$API_APP" --generic-configurations '{"healthCheckPath": "/health/ready"}' -o none

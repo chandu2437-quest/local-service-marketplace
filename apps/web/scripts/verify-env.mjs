@@ -18,6 +18,7 @@ export function validateValue(name, rule, value) {
       return `${name} must be an absolute URL.`;
     }
   }
+  if (rule.type === "boolean" && value !== "true" && value !== "false") return `${name} must be true or false.`;
   if (rule.minLength && value.length < rule.minLength)
     return `${name} must be at least ${rule.minLength} characters.`;
   return null;

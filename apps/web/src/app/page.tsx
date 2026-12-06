@@ -11,6 +11,7 @@ import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { listCategories } from "@/managers/catalog-manager";
+import { requestsEnabled } from "@/managers/request-manager";
 
 const heroIcons: { name: IconName; tone: Tone }[] = [
   { name: "sparkles", tone: "teal" },
@@ -83,6 +84,25 @@ export default function HomePage() {
           </Suspense>
         </div>
       </section>
+
+      {requestsEnabled() ? (
+        <section aria-labelledby="request-heading" className="mx-auto w-full max-w-5xl px-4 pb-6">
+          <Card className="flex flex-col gap-4 bg-linear-to-r from-accent-teal-surface/60 via-background to-accent-sky-surface/60 md:flex-row md:items-center md:justify-between md:p-6">
+            <div className="flex items-center gap-4">
+              <IconTile name="search" tone="teal" size="lg" motion="hover" />
+              <div>
+                <h2 id="request-heading" className="text-lg font-semibold">
+                  Need something custom?
+                </h2>
+                <p className="mt-1 text-sm text-muted">Describe the job and a few nearby providers send you a price. You pick the offer you like.</p>
+              </div>
+            </div>
+            <ButtonLink href="/requests/new" variant="secondary" className="self-start md:self-auto">
+              Post a request
+            </ButtonLink>
+          </Card>
+        </section>
+      ) : null}
 
       <section aria-labelledby="business-heading" className="mx-auto w-full max-w-5xl px-4 pb-12">
         <Card className="group flex flex-col gap-4 bg-linear-to-r from-accent-amber-surface/60 via-background to-accent-rose-surface/60 md:flex-row md:items-center md:justify-between md:p-6">

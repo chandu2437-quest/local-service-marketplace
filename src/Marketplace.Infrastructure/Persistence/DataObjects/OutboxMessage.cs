@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Marketplace.Infrastructure.Persistence.DataObjects;
 
-/// <summary>Transactional outbox row. The dispatcher arrives with notifications (Sprint 5).</summary>
+/// <summary>Transactional outbox row, delivered by the outbox dispatcher.</summary>
 public sealed class OutboxMessage
 {
     public Guid Id { get; set; }
@@ -12,7 +12,12 @@ public sealed class OutboxMessage
     public DateTimeOffset OccurredAtUtc { get; set; }
     public DateTimeOffset? ProcessedAtUtc { get; set; }
     public int Attempts { get; set; }
+    /// <summary>The kind of the last failure (an exception type name), never its message.</summary>
     public string? LastError { get; set; }
+    /// <summary>Earliest time of the next attempt after a failure.</summary>
+    public DateTimeOffset? NextAttemptAtUtc { get; set; }
+    /// <summary>Set when the event failed too often and was set aside for support.</summary>
+    public DateTimeOffset? DeadLetteredAtUtc { get; set; }
 }
 
 internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>

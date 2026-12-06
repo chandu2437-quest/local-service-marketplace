@@ -3,10 +3,17 @@ import { connection } from "next/server";
 import { ApiError, marketplaceApi, unwrap } from "@/external-services/marketplace-api";
 import { requireAccessToken } from "@/managers/auth-manager";
 
-/** Start times a consumer can choose for a service, by the provider's local day. Public. */
-export async function getSlots(serviceId: string, from: string | undefined, days: number) {
+/**
+ * Start times a consumer can choose for a service, by the provider's local day. Public.
+ * For a price agreed in an offer, pass that quote and the signed-in person's return path:
+ * the times then fit the job length agreed in the offer.
+ */
+export async function getSlots(serviceId: string, from: string | undefined, days: number, agreed?: { quoteId: string; returnTo: string }) {
   await connection();
-  return unwrap(marketplaceApi().GET("/v1/services/{serviceId}/slots", { params: { path: { serviceId }, query: { from, days } } }));
+  const token = agreed ? await requireAccessToken(agreed.returnTo) : undefined;
+  return unwrap(
+    marketplaceApi(token).GET("/v1/services/{serviceId}/slots", { params: { path: { serviceId }, query: { from, days, quoteId: agreed?.quoteId } } }),
+  );
 }
 
 /** A booking as the signed-in person may see it, or null when it is not theirs to see. */

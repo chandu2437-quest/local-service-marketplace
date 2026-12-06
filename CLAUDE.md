@@ -30,6 +30,10 @@
   never log or return a service address to a provider before confirmation (ADR 0009).
 - Payment processors live behind `IPaymentProcessor` (sandbox, Stripe: ADR 0010). Test the Stripe
   adapter with `FakeStripe`, never the real API; never log Stripe's messages or request bodies.
+- Requests and offers (ADR 0011): a provider sees only requests it was invited to and never who asked;
+  one accepted offer per request (unique index); an accepted offer is booked through its quote.
+- Side effects after a change (emails, follow-up work) go through `IOutbox` and an `IOutboxHandler`;
+  handlers must tolerate seeing an event twice. Event payloads never carry addresses or contact details.
 - Cross-module calls go through small read-only contracts in `SharedKernel/ModuleContracts`;
   keep their implementations free of other modules' contracts to avoid dependency cycles.
 - Never commit to `main`: work on a branch, open a pull request, merge when CI is green.

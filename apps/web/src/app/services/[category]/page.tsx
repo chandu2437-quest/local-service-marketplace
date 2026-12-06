@@ -31,6 +31,7 @@ import { ApiError } from "@/external-services/marketplace-api";
 import { getCategoryDetails } from "@/managers/catalog-manager";
 import { getLocation, searchServices } from "@/managers/discovery-manager";
 import { listProviderTypes } from "@/managers/provider-manager";
+import { requestsEnabled } from "@/managers/request-manager";
 
 export async function generateMetadata({ params }: PageProps<"/services/[category]">): Promise<Metadata> {
   const details = await getCategoryDetails((await params).category).catch(() => null);
@@ -280,6 +281,13 @@ function ResultList({
               Quote required
             </h2>
             <p className="mt-1 text-sm text-muted">These providers price this job individually, so they are not part of the price order above.</p>
+            {requestsEnabled() ? (
+              <div className="mt-3">
+                <ButtonLink href={`/requests/new?${new URLSearchParams({ category: categorySlug, location: result.place.postalCode })}`} variant="secondary">
+                  Post a request to get their prices
+                </ButtonLink>
+              </div>
+            ) : null}
           </div>
           <ul className="grid gap-4">
             {result.quoteRequired.map((offer) => (

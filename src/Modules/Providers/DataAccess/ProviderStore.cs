@@ -35,6 +35,7 @@ public interface IProviderStore
 
     Task<IReadOnlyDictionary<Guid, ProviderRole>> GetMembershipsOfUserAsync(Guid userId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Membership>> ListMembershipsAsync(Guid providerId, CancellationToken cancellationToken);
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> ListOwnersAsync(IReadOnlyCollection<Guid> providerIds, CancellationToken cancellationToken);
     void AddMembership(Membership membership);
     void RemoveMembership(Membership membership);
 
@@ -195,6 +196,13 @@ internal sealed class ProviderStore(IMarketplaceDb db) : IProviderStore
         // Trusted lookup used to build the actor, so it must see past the tenant filter.
         await db.Set<Membership>().IgnoreQueryFilters().AsNoTracking()
             .Where(m => m.UserId == userId).ToDictionaryAsync(m => m.ProviderId, m => m.Role, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> ListOwnersAsync(IReadOnlyCollection<Guid> providerIds, CancellationToken cancellationToken) =>
+        // Trusted lookup for notifications: only who to tell crosses the tenant boundary, never shown to callers.
+        providerIds.Count == 0 ? new Dictionary<Guid, IReadOnlyList<Guid>>() : (await db.Set<Membership>().IgnoreQueryFilters().AsNoTracking()
+                .Where(m => providerIds.Contains(m.ProviderId) && m.Role == ProviderRole.Owner)
+                .Select(m => new { m.ProviderId, m.UserId }).ToListAsync(cancellationToken))
+            .GroupBy(m => m.ProviderId).ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)[.. g.Select(m => m.UserId)]);
 
     public async Task<IReadOnlyList<Membership>> ListMembershipsAsync(Guid providerId, CancellationToken cancellationToken) =>
         await db.Set<Membership>().Where(m => m.ProviderId == providerId).OrderBy(m => m.CreatedAtUtc).ToListAsync(cancellationToken);
