@@ -5,6 +5,7 @@ import { apiUrl, expectNoAccessibilityViolations, formWith, registerNewAccount, 
  * Sprint 5: a customer posts a request, an invited provider sends an offer, the customer
  * accepts it, books a time and pays; the request ends up booked and both sides are emailed.
  * The sample provider "Lone Star Mobile Detailing" is the business near 75061 that offers car care.
+ * Next.js keeps earlier pages in the document, hidden, so text is matched among visible elements only.
  */
 
 const provider = "Lone Star Mobile Detailing";
@@ -35,7 +36,7 @@ test("a customer posts a request, accepts a provider's offer and books it", asyn
 
   await expect(page.getByRole("status").filter({ hasText: "Your request is published." })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Car care request" })).toBeVisible();
-  await expect(page.getByText("Waiting for offers", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for offers", { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("definition").filter({ hasText: "up to $150.00" })).toBeVisible();
   const reference = await page.getByRole("definition").filter({ hasText: /^RQ-[0-9A-F]{8}$/ }).innerText();
   const requestUrl = page.url().split("?")[0];
@@ -65,7 +66,7 @@ test("a customer posts a request, accepts a provider's offer and books it", asyn
   await offer.getByLabel("What is not included (optional)").fill("Engine bay.");
   await offer.getByRole("button", { name: "Send offer" }).click();
   await expect(business.getByRole("status").filter({ hasText: "Your offer was sent." })).toBeVisible();
-  await expect(business.getByText("Waiting for an answer", { exact: true })).toBeVisible();
+  await expect(business.getByText("Waiting for an answer", { exact: true }).filter({ visible: true })).toBeVisible();
   await expectNoAccessibilityViolations(business);
 
   // The customer is emailed about the offer (delivered from the outbox a few seconds later).
@@ -76,7 +77,7 @@ test("a customer posts a request, accepts a provider's offer and books it", asyn
 
   // ---- The customer compares and accepts ----------------------------------------------------
   await page.goto(requestUrl);
-  await expect(page.getByText("Offers received", { exact: true })).toBeVisible();
+  await expect(page.getByText("Offers received", { exact: true }).filter({ visible: true })).toBeVisible();
   const offers = page.getByRole("list", { name: "Offers" }).getByRole("listitem");
   await expect(offers).toHaveCount(1);
   await expect(offers.first()).toContainText("$135.00");
@@ -106,14 +107,14 @@ test("a customer posts a request, accepts a provider's offer and books it", asyn
   // ---- Afterwards: the request is booked, and the business sees it too ----------------------
   await expect(async () => {
     await page.goto(requestUrl);
-    await expect(page.getByText("Booked", { exact: true })).toBeVisible({ timeout: 3_000 });
+    await expect(page.getByText("Booked", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 40_000 });
   await expect(page.getByRole("button", { name: /Accept offer/ })).toHaveCount(0);
   await page.goto("/account/requests");
   await expect(page.getByRole("list", { name: "Your requests" }).getByRole("listitem").filter({ hasText: reference })).toContainText("Booked");
 
   await business.reload();
-  await expect(business.getByText("The customer booked and paid. The job is on your calendar.")).toBeVisible();
+  await expect(business.getByText("The customer booked and paid. The job is on your calendar.").filter({ visible: true })).toBeVisible();
   await providerContext.close();
 });
 
