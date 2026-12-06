@@ -188,11 +188,16 @@ export async function setUpPayouts(_previous: ActionState, formData: FormData): 
   const providerId = text(formData, "providerId");
   const returnTo = `/business/${providerId}/calendar`;
   const token = await requireAccessToken(returnTo);
+  let onboardingUrl: string | null;
   try {
-    await unwrap(marketplaceApi(token).POST("/v1/provider/organizations/{providerId}/payouts/onboarding", { params: { path: { providerId } } }));
+    const account = await unwrap(
+      marketplaceApi(token).POST("/v1/provider/organizations/{providerId}/payouts/onboarding", { params: { path: { providerId } } }),
+    );
+    onboardingUrl = account.status === "Ready" ? null : account.onboardingUrl;
   } catch (error) {
     return failure(error, {});
   }
   changed();
-  redirect(`${returnTo}?notice=payouts`);
+  // A real processor asks for the owner's details on its own form and sends them back to the calendar.
+  redirect(onboardingUrl ?? `${returnTo}?notice=payouts`);
 }

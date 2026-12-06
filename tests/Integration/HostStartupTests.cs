@@ -70,16 +70,59 @@ public sealed class HostStartupTests
         Assert.Contains("Email:ConnectionString", StartupFailures(factory));
     }
 
+    private static readonly (string Key, string Value)[] RealEmail =
+    [
+        ("Email:Provider", "AzureCommunicationServices"),
+        ("Email:ConnectionString", "endpoint=https://unused.communication.azure.test/;accesskey=dW51c2Vk"),
+    ];
+
+    private static (string Key, string Value)[] Stripe(string secretKey, string webhookSecret = "whsec_startup_tests_only_00000000000000000000") =>
+    [
+        ("Payments:Provider", "Stripe"), ("Payments:StripeSecretKey", secretKey), ("Payments:WebhookSecret", webhookSecret),
+        ("Payments:ReturnBaseUrl", "https://marketplace.example"),
+    ];
+
     [Fact]
     public void Production_accepts_a_real_email_provider_but_refuses_sandbox_payments()
     {
-        // No real payment processor exists yet, so a production host still must not start.
-        using var factory = Factory("Production", ConnectionString, SigningKey,
-            ("Email:Provider", "AzureCommunicationServices"),
-            ("Email:ConnectionString", "endpoint=https://unused.communication.azure.test/;accesskey=dW51c2Vk"));
+        using var factory = Factory("Production", [ConnectionString, SigningKey, .. RealEmail]);
         var failures = StartupFailures(factory);
         Assert.DoesNotContain("Email:", failures);
         Assert.Contains("Payments:Provider", failures);
+    }
+
+    [Fact]
+    public async Task Production_starts_with_real_email_and_live_stripe_keys()
+    {
+        await using var factory = Factory("Production", [ConnectionString, SigningKey, .. RealEmail, .. Stripe("sk_live_startup_tests_only")]);
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync("/health/live")).StatusCode);
+    }
+
+    [Fact]
+    public void Stripe_keys_must_match_the_environment_so_real_money_moves_only_in_production()
+    {
+        using var testInProduction = Factory("Production", [ConnectionString, SigningKey, .. RealEmail, .. Stripe("sk_test_startup_tests_only")]);
+        Assert.Contains("test-mode key", StartupFailures(testInProduction));
+
+        using var liveInStaging = Factory("Staging", [ConnectionString, SigningKey, .. Stripe("rk_live_startup_tests_only")]);
+        Assert.Contains("live key", StartupFailures(liveInStaging));
+    }
+
+    [Fact]
+    public async Task Stripe_needs_its_key_its_webhook_secret_and_a_return_address()
+    {
+        using var incomplete = Factory("Staging", ConnectionString, SigningKey, ("Payments:Provider", "Stripe"));
+        var failures = StartupFailures(incomplete);
+        Assert.Contains("Payments:StripeSecretKey", failures);
+        Assert.Contains("whsec_", failures);
+        Assert.Contains("Payments:ReturnBaseUrl", failures);
+
+        await using var complete = Factory("Staging", [ConnectionString, SigningKey, .. Stripe("sk_test_startup_tests_only")]);
+        var client = complete.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
+        // The sandbox's stand-in payment endpoint is not mapped when a real processor is configured.
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PostAsync($"/v1/payments/sandbox/bookings/{Guid.NewGuid()}/simulate", null)).StatusCode);
     }
 
     [Fact]

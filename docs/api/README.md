@@ -39,7 +39,7 @@
 | Bookings | `POST /v1/holds`, `DELETE /v1/holds/{holdId}`; `POST /v1/bookings` (needs `Idempotency-Key`), `GET /v1/bookings`, `/bookings/{bookingId}`, `POST /bookings/{bookingId}/cancel` | Signed in; a booking is visible to its consumer, the provider's members and staff |
 | Provider calendar | `GET, PUT /v1/provider/organizations/{providerId}/calendar`; `POST .../calendar/time-off`; `DELETE /v1/provider/time-off/{id}`; `GET .../bookings`; `POST /v1/provider/bookings/{bookingId}/start`, `/complete` | Member |
 | Payments | `GET /v1/provider/organizations/{providerId}/payouts`, `POST .../payouts/onboarding` | Member to view, Owner to start |
-| Payments | `POST /v1/webhooks/payments` (signed with `X-Payment-Signature`); `POST /v1/payments/sandbox/bookings/{bookingId}/simulate` (sandbox processor only) | Processor; the booking's consumer |
+| Payments | `POST /v1/webhooks/payments` (signed with `X-Payment-Signature` for the sandbox, `Stripe-Signature` for Stripe); `GET /v1/payments/bookings/{bookingId}/page` (the processor's hosted payment page, null with the sandbox); `POST /v1/payments/sandbox/bookings/{bookingId}/simulate` (sandbox processor only) | Processor; the booking's consumer |
 | Identity | `GET /v1/me` | Signed in |
 | Provider portal | `GET, POST /v1/provider/organizations`; `GET, PUT /{providerId}`; `GET, POST /{providerId}/members`; `DELETE /{providerId}/members/{userId}` | Member (Owner to manage) |
 | Onboarding | `GET /v1/provider/organizations/{providerId}/onboarding`; `PUT .../service-area`, `.../verification`, `.../slug`; `POST .../submit` | Owner |

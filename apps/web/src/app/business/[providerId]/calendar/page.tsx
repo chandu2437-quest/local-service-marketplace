@@ -66,15 +66,19 @@ async function Calendar({ params, searchParams }: PageProps<"/business/[provider
             <StatusBadge status={payouts.status === "Ready" ? "Ready" : payouts.status === "Pending" ? "In review" : "Not set up"} tone={payouts.status === "Ready" ? "positive" : "attention"} />
           </div>
           {payouts.status === "Ready" ? (
-            <p className="mt-2 text-sm text-muted">Customers can book and pay online. This preview uses a sandbox processor; no real money moves.</p>
+            <p className="mt-2 text-sm text-muted">
+              Customers can book and pay online.{payouts.processor === "Sandbox" ? " This preview uses a sandbox processor; no real money moves." : ""}
+            </p>
           ) : (
             <>
               <p className="mt-2 text-sm text-muted">
-                Customers cannot book online until payouts are set up, so the marketplace knows where to send your earnings.
+                {payouts.status === "Pending"
+                  ? "Our payment partner still needs some details, or is checking the ones you gave. Customers cannot book online until that is done."
+                  : "Customers cannot book online until payouts are set up, so the marketplace knows where to send your earnings."}
               </p>
               {isOwner ? (
                 <div className="mt-3">
-                  <SetUpPayoutsButton providerId={providerId} />
+                  <SetUpPayoutsButton providerId={providerId} resume={payouts.status === "Pending"} />
                 </div>
               ) : (
                 <p className="mt-2 text-sm">Only the owner of this business can set up payouts.</p>

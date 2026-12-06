@@ -170,7 +170,8 @@ internal sealed class BookingManager(
         store.Add(new IdempotencyRecord { UserId = userId, Action = CreateAction, Key = key, ResourceId = booking.Id, CreatedAtUtc = now });
         audit.Record("booking.created", "Booking", booking.Id.ToString(), data: new { booking.ProviderId, booking.ServiceId, booking.Total });
         // Saves the booking and its payment together; the processor is asked with the booking's own key.
-        await payments.CreateForBookingAsync(new NewPayment(booking.Id, userId, provider.Id, booking.Total, booking.Currency, $"booking:{booking.Id:N}"), cancellationToken);
+        await payments.CreateForBookingAsync(new NewPayment(
+            booking.Id, userId, provider.Id, booking.Total, booking.Currency, $"{booking.ServiceName} with {booking.ProviderName}", $"booking:{booking.Id:N}"), cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return await GetAsync(booking.Id, cancellationToken);
     }

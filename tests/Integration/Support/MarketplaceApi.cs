@@ -8,6 +8,7 @@ using Marketplace.Modules.Identity.ExternalServices;
 using Marketplace.SharedKernel.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.MsSql;
@@ -81,6 +82,29 @@ public sealed class MarketplaceApi : IAsyncLifetime
     }
 
     public HttpClient Anonymous() => _factory.CreateClient();
+
+    /// <summary>
+    /// A second host on the same database that takes payments through the Stripe adapter,
+    /// with <paramref name="stripe"/> answering in Stripe's place. Dispose it after use.
+    /// </summary>
+    public WebApplicationFactory<Program> WithStripe(FakeStripe stripe) => _factory.WithWebHostBuilder(builder =>
+    {
+        builder.UseSetting("Payments:Provider", "Stripe");
+        builder.UseSetting("Payments:StripeSecretKey", FakeStripe.SecretKey);
+        builder.UseSetting("Payments:WebhookSecret", FakeStripe.WebhookSecret);
+        builder.UseSetting("Payments:ReturnBaseUrl", FakeStripe.ReturnBaseUrl);
+        // The adapter's typed HTTP client is registered under its class name.
+        builder.ConfigureTestServices(services =>
+            services.AddHttpClient("StripePaymentProcessor").ConfigurePrimaryHttpMessageHandler(() => stripe));
+    });
+
+    /// <summary>The same signed-in person, talking to another host.</summary>
+    public static HttpClient On(WebApplicationFactory<Program> host, HttpClient signedIn)
+    {
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = signedIn.DefaultRequestHeaders.Authorization;
+        return client;
+    }
 
     public const string DemoPassword = "Sample-accounts-only-2026";
     private static readonly HashSet<string> StaffPersonas = ["admin", "support"];
