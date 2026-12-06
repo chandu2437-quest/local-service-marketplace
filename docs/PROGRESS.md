@@ -222,7 +222,7 @@ Delivered:
 - New settings `Requests:*`, `Outbox:*`, `Notifications:SiteUrl` (set by the deploy
   script) and the web's `FEATURE_CUSTOMER_REQUESTS`.
 
-Test counts on 2026-12-06: 177 unit, 131 integration, 140 web unit, 98 end-to-end.
+Test counts on 2026-12-06: 187 unit, 131 integration, 140 web unit, 98 end-to-end.
 
 Open: messages between consumer and provider, photos, email opt-out and SMS, a staff view
 of requests, more than one application instance (ADR 0011); the request settings are

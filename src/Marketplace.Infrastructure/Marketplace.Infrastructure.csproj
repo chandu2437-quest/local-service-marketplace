@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Modules\Notifications\Marketplace.Modules.Notifications.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Marketplace.UnitTests" />
     <PackageReference Include="Azure.Communication.Email" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" />

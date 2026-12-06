@@ -20,6 +20,13 @@ internal sealed class AzureEmailSender(IOptions<EmailOptions> options, ILogger<A
 
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
+        // The fictional sample accounts live on reserved domains that can never receive mail;
+        // sending to them would only bounce and harm the sending domain's standing.
+        if (IsUndeliverable(message.To))
+        {
+            logger.LogInformation("Email not sent to a reserved test domain: {Subject}", message.Subject);
+            return;
+        }
         var email = new AzureEmailMessage(
             options.Value.FromAddress, message.To.Trim(), new EmailContent(message.Subject) { PlainText = message.TextBody });
         try
@@ -33,5 +40,14 @@ internal sealed class AzureEmailSender(IOptions<EmailOptions> options, ILogger<A
             throw;
         }
         logger.LogInformation("Email accepted for delivery: {Subject}", message.Subject);
+    }
+
+    /// <summary>True for addresses on domains reserved for documentation and testing (RFC 2606, RFC 6761).</summary>
+    internal static bool IsUndeliverable(string address)
+    {
+        var domain = address.Trim()[(address.Trim().LastIndexOf('@') + 1)..].TrimEnd('.').ToLowerInvariant();
+        return domain is "example.com" or "example.net" or "example.org" or "localhost"
+            || domain.EndsWith(".example", StringComparison.Ordinal) || domain.EndsWith(".test", StringComparison.Ordinal)
+            || domain.EndsWith(".invalid", StringComparison.Ordinal) || domain.EndsWith(".localhost", StringComparison.Ordinal);
     }
 }
