@@ -46,6 +46,9 @@ public static class ProcessorEventTypes
     public const string PaymentFailed = "payment_intent.payment_failed";
 }
 
+/// <summary>Ledger totals of one calendar month (UTC). Refunds as a positive amount.</summary>
+public sealed record LedgerMonth(DateOnly Month, long Charged, long Refunded);
+
 public static class PaymentErrorCodes
 {
     public const string InvalidSignature = "payment.invalid_signature";

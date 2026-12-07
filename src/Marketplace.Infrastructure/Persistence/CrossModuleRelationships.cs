@@ -6,6 +6,7 @@ using Marketplace.Modules.Payments.DataObjects;
 using Marketplace.Modules.Pricing.DataObjects;
 using Marketplace.Modules.Providers.DataObjects;
 using Marketplace.Modules.Requests.DataObjects;
+using Marketplace.Modules.Reviews.DataObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Marketplace.Infrastructure.Persistence;
@@ -70,6 +71,13 @@ internal static class CrossModuleRelationships
         {
             refund.HasOne<Booking>().WithMany().HasForeignKey(r => r.BookingId).OnDelete(DeleteBehavior.Restrict);
             refund.HasOne<User>().WithMany().HasForeignKey(r => r.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Review>(review =>
+        {
+            review.HasOne<Booking>().WithMany().HasForeignKey(r => r.BookingId).OnDelete(DeleteBehavior.Restrict);
+            review.HasOne<Provider>().WithMany().HasForeignKey(r => r.ProviderId).OnDelete(DeleteBehavior.Restrict);
+            review.HasOne<User>().WithMany().HasForeignKey(r => r.ConsumerUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Payment>().HasOne<Booking>().WithMany().HasForeignKey(p => p.BookingId).OnDelete(DeleteBehavior.Restrict);

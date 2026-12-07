@@ -38,6 +38,13 @@ public interface IBookingStore
     Task<IReadOnlyList<Booking>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
     /// <summary>Bookings of every provider, newest first, for platform staff.</summary>
     Task<IReadOnlyList<Booking>> ListForStaffAsync(StaffBookingQuery query, DateTimeOffset now, int limit, CancellationToken cancellationToken);
+    /// <summary>Bookings whose status last changed in a period, optionally of one provider. For reports.</summary>
+    Task<IReadOnlyList<Booking>> ListChangedAsync(Guid? providerId, BookingStatus status, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
+    /// <summary>Paid bookings of a provider starting in a period, earliest first.</summary>
+    Task<IReadOnlyList<Booking>> ListJobsAsync(Guid providerId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken);
+    /// <summary>How many bookings of a provider, created since a time, were paid (whatever became of them later).</summary>
+    Task<int> CountBookedAsync(Guid providerId, DateTimeOffset sinceUtc, CancellationToken cancellationToken);
+    Task<int> CountByStatusAsync(BookingStatus status, CancellationToken cancellationToken);
     Task<Guid?> FindIdempotentResultAsync(Guid userId, string action, string key, CancellationToken cancellationToken);
     void Add(Hold hold);
     void Add(Booking booking);
@@ -52,6 +59,8 @@ public interface IBookingStore
 internal sealed class BookingStore(IMarketplaceDb db) : IBookingStore
 {
     private const int LockTimeoutMilliseconds = 15_000;
+    /// <summary>Far more than a pilot produces in the periods reports ask for.</summary>
+    private const int ReportRowLimit = 20_000;
 
     public Task<ProviderSchedule?> FindScheduleAsync(Guid providerId, CancellationToken cancellationToken) =>
         db.Set<ProviderSchedule>().FirstOrDefaultAsync(s => s.ProviderId == providerId, cancellationToken);
@@ -166,6 +175,24 @@ internal sealed class BookingStore(IMarketplaceDb db) : IBookingStore
         }
         return await bookings.OrderByDescending(b => b.CreatedAtUtc).Take(limit).ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Booking>> ListChangedAsync(Guid? providerId, BookingStatus status, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
+        await db.Set<Booking>().AsNoTracking()
+            .Where(b => b.Status == status && b.UpdatedAtUtc >= fromUtc && b.UpdatedAtUtc < toUtc && (providerId == null || b.ProviderId == providerId))
+            .Take(ReportRowLimit).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Booking>> ListJobsAsync(Guid providerId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
+        await db.Set<Booking>().AsNoTracking()
+            .Where(b => b.ProviderId == providerId && b.StartUtc >= fromUtc && b.StartUtc < toUtc
+                        && (b.Status == BookingStatus.Confirmed || b.Status == BookingStatus.InProgress || b.Status == BookingStatus.Completed))
+            .OrderBy(b => b.StartUtc).Take(ReportRowLimit).ToListAsync(cancellationToken);
+
+    public Task<int> CountBookedAsync(Guid providerId, DateTimeOffset sinceUtc, CancellationToken cancellationToken) =>
+        db.Set<Booking>().CountAsync(b => b.ProviderId == providerId && b.CreatedAtUtc >= sinceUtc
+            && b.Status != BookingStatus.PaymentPending && b.Status != BookingStatus.Expired, cancellationToken);
+
+    public Task<int> CountByStatusAsync(BookingStatus status, CancellationToken cancellationToken) =>
+        db.Set<Booking>().CountAsync(b => b.Status == status, cancellationToken);
 
     public async Task<Guid?> FindIdempotentResultAsync(Guid userId, string action, string key, CancellationToken cancellationToken) =>
         await db.Set<IdempotencyRecord>().Where(r => r.UserId == userId && r.Action == action && r.Key == key)

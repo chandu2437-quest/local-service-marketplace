@@ -118,6 +118,24 @@ internal static class BookingEndpoints
             })
             .WithName("RemoveProviderTimeOff").ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
 
+        portal.MapGet("/organizations/{providerId:guid}/summary", async Task<Ok<ProviderSummaryResponse>> (Guid providerId, IReportManager manager, CancellationToken ct) =>
+            {
+                var s = await manager.GetProviderSummaryAsync(providerId, ct);
+                return TypedResults.Ok(new ProviderSummaryResponse(s.ProviderId, s.TimeZoneId, s.Currency, s.JobsToday, s.NextJobUtc, s.CompletedThisMonth,
+                    s.EarnedThisMonth, s.CommissionThisMonth, s.PricesSaved, s.Booked, s.Completed, s.Cancelled));
+            })
+            .WithName("GetProviderSummary").WithSummary("Today's jobs, this month's earnings and the last 30 days, for the provider's dashboard.")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+
+        endpoints.MapGet("/admin/reports/revenue", async Task<Ok<RevenueReportResponse>> (int? months, IReportManager manager, CancellationToken ct) =>
+            {
+                var report = await manager.GetRevenueAsync(months, ct);
+                return TypedResults.Ok(new RevenueReportResponse(report.Currency, [.. report.Months.Select(m =>
+                    new RevenueMonthResponse(m.Month, m.Charged, m.Refunded, m.CompletedJobs, m.Commission, m.ProviderShare, m.CancelledBookings))], report.CompletedJobsEver));
+            })
+            .WithName("AdminGetRevenueReport").WithTags("Admin").RequireAuthorization(Policies.PlatformStaff)
+            .WithSummary("Money and jobs by calendar month (UTC), newest first: 6 months unless 'months' says otherwise (up to 24).");
+
         // ---- Platform staff ----------------------------------------------------------------
         var admin = endpoints.MapGroup("/admin/bookings").WithTags("Admin");
 

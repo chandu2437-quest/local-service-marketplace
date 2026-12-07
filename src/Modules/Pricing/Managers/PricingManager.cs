@@ -13,9 +13,10 @@ public interface IPricingManager
 {
     string Currency { get; }
     void ValidateRules(PriceRules? rules, IReadOnlyList<PricingField> fields, ValidationErrors errors);
+    /// <param name="discount">A deal in force for the service, if any.</param>
     PriceBreakdown Calculate(PriceRules rules, IReadOnlyDictionary<string, ScopeValue> inputs,
-        IReadOnlyCollection<string> selectedAddOns, Func<string, string> fieldLabel);
-    long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields);
+        IReadOnlyCollection<string> selectedAddOns, Func<string, string> fieldLabel, PriceDiscount? discount = null);
+    long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields, PriceDiscount? discount = null);
     /// <summary>
     /// A price a provider stated themselves (an offer on a customer request), as a breakdown
     /// with one line. Reports an amount that cannot be charged on <paramref name="field"/>.
@@ -31,11 +32,11 @@ internal sealed class PricingManager(IOptions<PricingOptions> options) : IPricin
         PriceRulesValidator.Validate(rules, fields, Currency, errors);
 
     public PriceBreakdown Calculate(PriceRules rules, IReadOnlyDictionary<string, ScopeValue> inputs,
-        IReadOnlyCollection<string> selectedAddOns, Func<string, string> fieldLabel) =>
-        PriceCalculator.Calculate(rules, inputs, selectedAddOns, fieldLabel);
+        IReadOnlyCollection<string> selectedAddOns, Func<string, string> fieldLabel, PriceDiscount? discount = null) =>
+        PriceCalculator.Calculate(rules, inputs, selectedAddOns, fieldLabel, discount);
 
-    public long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields) =>
-        PriceCalculator.StartingAmount(rules, fields);
+    public long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields, PriceDiscount? discount = null) =>
+        PriceCalculator.StartingAmount(rules, fields, discount);
 
     public PriceBreakdown Stated(long amount, string label, string field, ValidationErrors errors)
     {

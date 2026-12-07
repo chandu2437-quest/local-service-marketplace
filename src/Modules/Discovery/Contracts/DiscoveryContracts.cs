@@ -58,3 +58,11 @@ public sealed record QuoteResponse(
     IReadOnlyList<ScopeAnswerResponse> Scope, IReadOnlyList<string> AddOns, IReadOnlyList<PriceLineResponse> Lines,
     string Currency, long Subtotal, bool MinimumApplied, long? TaxAmount, long Total, int PriceVersion,
     PlaceResponse Place, DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc, bool IsExpired, bool FromOffer);
+
+/// <summary>A deal in force near a place. Amounts are integer minor units.</summary>
+/// <param name="FromAmount">The service's lowest price with the deal applied.</param>
+public sealed record LocalDealResponse(
+    Guid Id, Guid ServiceId, string ServiceName, string CategorySlug, string Title, int PercentOff, DateTimeOffset EndsAtUtc, long? FromAmount, string Currency,
+    string ProviderSlug, string ProviderName, bool ProviderIsVerified, string City, string Region);
+
+public sealed record LocalDealsResponse(PlaceResponse Place, IReadOnlyList<LocalDealResponse> Deals);

@@ -7,7 +7,7 @@ namespace Marketplace.Modules.Pricing.BusinessObjects;
 /// A provider's price for one service, as data. One evaluator covers every pricing model
 /// that can be computed up front (fixed, calculated, hourly), so a new category or model
 /// needs no pricing code. All amounts are integer minor units (cents).
-/// Evaluation order: base, adjustments in listed order, add-ons, then the minimum.
+/// Evaluation order: base, adjustments in listed order, add-ons, a deal's discount, then the minimum.
 /// </summary>
 public sealed record PriceRules(
     string? Currency, long BaseAmount, long? MinimumAmount = null,
@@ -50,6 +50,9 @@ public enum PricingFieldKind { Number, Flag, Choice, Text }
 public readonly record struct ScopeValue(decimal? Number = null, bool? Flag = null, string? Text = null);
 
 public sealed record PriceLine(string Code, string Label, long Amount);
+
+/// <summary>A deal's discount: a percentage off everything before it. The provider's minimum price still applies afterwards.</summary>
+public sealed record PriceDiscount(string Label, int PercentOff);
 
 /// <summary>A computed price with the lines that explain it.</summary>
 public sealed record PriceBreakdown(string Currency, IReadOnlyList<PriceLine> Lines, long Subtotal, bool MinimumApplied, long Total);
@@ -137,9 +140,12 @@ public static class PriceRulesValidator
 
 public static class PriceCalculator
 {
+    /// <summary>Code of the price line a deal adds.</summary>
+    public const string DealLine = "deal";
+
     /// <summary>Prices a scope. Inputs must already be validated against the category schema.</summary>
     public static PriceBreakdown Calculate(PriceRules rules, IReadOnlyDictionary<string, ScopeValue> inputs,
-        IReadOnlyCollection<string> selectedAddOns, Func<string, string> fieldLabel)
+        IReadOnlyCollection<string> selectedAddOns, Func<string, string> fieldLabel, PriceDiscount? discount = null)
     {
         var lines = new List<PriceLine> { new("base", "Base price", rules.BaseAmount) };
 
@@ -162,13 +168,19 @@ public static class PriceCalculator
             if (addOn.Key is not null && selectedAddOns.Contains(addOn.Key))
                 lines.Add(new($"addOn:{addOn.Key}", addOn.Label ?? addOn.Key, addOn.Amount));
 
+        if (discount is { PercentOff: > 0 })
+        {
+            var off = RoundToMinorUnits(Math.Max(0, lines.Sum(line => line.Amount)) * Math.Min(discount.PercentOff, 100) / 100m);
+            if (off > 0) lines.Add(new(DealLine, discount.Label, -off));
+        }
+
         var subtotal = Math.Max(0, lines.Sum(line => line.Amount));
         var minimum = rules.MinimumAmount ?? 0;
         return new PriceBreakdown(rules.Currency!, lines, subtotal, subtotal < minimum, Math.Max(subtotal, minimum));
     }
 
     /// <summary>The lowest price any valid scope can produce, for "from $X" labels.</summary>
-    public static long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields)
+    public static long StartingAmount(PriceRules rules, IReadOnlyList<PricingField> fields, PriceDiscount? discount = null)
     {
         var byKey = fields.ToDictionary(f => f.Key);
         var total = rules.BaseAmount;
@@ -183,7 +195,9 @@ public static class PriceCalculator
                 _ => 0,
             };
         }
-        return Math.Max(Math.Max(0, total), rules.MinimumAmount ?? 0);
+        total = Math.Max(0, total);
+        if (discount is { PercentOff: > 0 }) total -= RoundToMinorUnits(total * Math.Min(discount.PercentOff, 100) / 100m);
+        return Math.Max(total, rules.MinimumAmount ?? 0);
     }
 
     private static long LowestOption(PriceAdjustment adjustment, PricingField field)

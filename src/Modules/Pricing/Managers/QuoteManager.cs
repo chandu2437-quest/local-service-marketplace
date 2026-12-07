@@ -21,11 +21,16 @@ public interface IQuoteManager
     /// readable by that consumer, the provider's members and platform staff.
     /// </summary>
     Task<QuoteSnapshot> GetAsync(Guid quoteId, CancellationToken cancellationToken);
+    /// <summary>How many prices consumers saved for a provider's services since a time. A plain count; the caller decides who may know.</summary>
+    Task<int> CountForProviderAsync(Guid providerId, DateTimeOffset since, CancellationToken cancellationToken);
 }
 
 internal sealed class QuoteManager(IQuoteStore store, ICurrentActor actor, IOptions<PricingOptions> options, TimeProvider clock) : IQuoteManager
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public Task<int> CountForProviderAsync(Guid providerId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        store.CountForProviderAsync(providerId, since, cancellationToken);
 
     public async Task<QuoteSnapshot> CreateAsync(NewQuote input, CancellationToken cancellationToken)
     {

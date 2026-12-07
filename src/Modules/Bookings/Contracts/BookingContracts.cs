@@ -51,3 +51,19 @@ public sealed record ProviderCalendarResponse(int TravelBufferMinutes, IReadOnly
 public sealed record SaveHoursRequest(int TravelBufferMinutes, IReadOnlyList<WorkingWindowDto>? Windows);
 
 public sealed record AddTimeOffRequest(DateTimeOffset StartUtc, DateTimeOffset EndUtc, string? Reason);
+
+/// <summary>How a provider is doing. Amounts are integer minor units in <c>Currency</c>.</summary>
+/// <param name="EarnedThisMonth">The provider's share of jobs completed this month (paid, less refunds and commission). Not a payout.</param>
+/// <param name="PricesSaved">Prices customers saved for this provider's services in the last 30 days.</param>
+/// <param name="Booked">Paid bookings made in the last 30 days.</param>
+public sealed record ProviderSummaryResponse(
+    Guid ProviderId, string TimeZoneId, string Currency, int JobsToday, DateTimeOffset? NextJobUtc,
+    int CompletedThisMonth, long EarnedThisMonth, long CommissionThisMonth,
+    int PricesSaved, int Booked, int Completed, int Cancelled);
+
+/// <param name="Month">First day of the calendar month (UTC).</param>
+/// <param name="Charged">Taken from customers that month, by the ledger.</param>
+/// <param name="Commission">The marketplace's commission on jobs completed that month.</param>
+public sealed record RevenueMonthResponse(DateOnly Month, long Charged, long Refunded, int CompletedJobs, long Commission, long ProviderShare, int CancelledBookings);
+
+public sealed record RevenueReportResponse(string Currency, IReadOnlyList<RevenueMonthResponse> Months, int CompletedJobsEver);
