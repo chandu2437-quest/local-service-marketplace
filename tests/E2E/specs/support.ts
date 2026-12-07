@@ -167,3 +167,46 @@ export async function bookAndPay(page: Page, token: string, providerSlug = "lone
 
 /** A status message that is on screen (earlier pages stay mounted but hidden). */
 export const statusMessage = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text, visible: true });
+
+/** An access token for a fictional sample account, by the name shown on the sign-in page. For setting up data only. */
+export async function sampleToken(page: Page, name: RegExp): Promise<string> {
+  const demo: { password: string; accounts: { email: string; displayName: string }[] } = await (await page.request.get(`${apiUrl}/v1/auth/demo-accounts`)).json();
+  const account = demo.accounts.find((candidate) => name.test(candidate.displayName));
+  expect(account, `a sample account matching ${name}`).toBeTruthy();
+  const response = await page.request.post(`${apiUrl}/v1/auth/sign-in`, { data: { email: account!.email, password: demo.password } });
+  expect(response.ok(), `sign-in of ${account!.email} -> ${response.status()}`).toBe(true);
+  return (await response.json()).accessToken;
+}
+
+/**
+ * A new, approved cleaning business in Irving with one published service ("Tidy up", from $65),
+ * set up through the API. Its owner is a new account, so tests that change its prices or
+ * calendar do not disturb the sample providers other tests rely on.
+ */
+export async function newApprovedBusiness(page: Page) {
+  const owner = await newCustomer(page);
+  const headers = { Authorization: `Bearer ${owner.token}` };
+  const call = async (method: "post" | "put" | "get", path: string, data?: unknown, as = headers) => {
+    const response = await page.request[method](`${apiUrl}${path}`, { headers: as, data });
+    expect(response.ok(), `${method} ${path} -> ${response.status()}`).toBe(true);
+    return response.status() === 204 ? null : response.json();
+  };
+  const name = `E2E Deals ${Math.random().toString(36).slice(2, 8)}`;
+  const organizations = "/v1/provider/organizations";
+  const provider = await call("post", organizations, { typeKey: "organization", displayName: name, timeZoneId: "America/Chicago" });
+  await call("put", `${organizations}/${provider.id}`, { displayName: name, about: "A fictional cleaner for end-to-end tests.", timeZoneId: "America/Chicago", rowVersion: provider.rowVersion });
+  await call("put", `${organizations}/${provider.id}/service-area`, { postalCode: "75038", serviceRadiusKm: 10 });
+  await call("put", `${organizations}/${provider.id}/verification`, { legalName: "E2E Deals LLC (fictional)" });
+  const category = await call("get", "/v1/categories/residential-cleaning");
+  const service = await call("post", `${organizations}/${provider.id}/services`, {
+    categoryId: category.category.id, name: "Tidy up", description: "A fictional service.", durationMinutes: 90,
+    priceRules: { currency: "USD", baseAmount: 5000, adjustments: [{ field: "bedrooms", kind: "perUnit", amount: 1000 }, { field: "bathrooms", kind: "perUnit", amount: 1500 }] },
+  });
+  await call("post", `/v1/provider/services/${service.summary.id}/publish`);
+  await call("post", `${organizations}/${provider.id}/submit`);
+  const admin = { Authorization: `Bearer ${await sampleToken(page, /Avery Admin/)}` };
+  await call("post", `/v1/admin/providers/${provider.id}/review`, { decision: "Approve", reason: "Approved for an end-to-end test." }, admin);
+  await call("post", `${organizations}/${provider.id}/payouts/onboarding`);
+  const workspace = await call("get", `${organizations}/${provider.id}`);
+  return { owner, id: provider.id as string, slug: workspace.slug as string, name, serviceId: service.summary.id as string };
+}

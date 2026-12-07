@@ -118,10 +118,10 @@ internal static class BookingEndpoints
             })
             .WithName("RemoveProviderTimeOff").ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
 
-        portal.MapGet("/organizations/{providerId:guid}/summary", async Task<Ok<ProviderSummaryResponse>> (Guid providerId, IReportManager manager, CancellationToken ct) =>
+        portal.MapGet("/organizations/{providerId:guid}/summary", async Task<Ok<ProviderDashboardResponse>> (Guid providerId, IReportManager manager, CancellationToken ct) =>
             {
                 var s = await manager.GetProviderSummaryAsync(providerId, ct);
-                return TypedResults.Ok(new ProviderSummaryResponse(s.ProviderId, s.TimeZoneId, s.Currency, s.JobsToday, s.NextJobUtc, s.CompletedThisMonth,
+                return TypedResults.Ok(new ProviderDashboardResponse(s.ProviderId, s.TimeZoneId, s.Currency, s.JobsToday, s.NextJobUtc, s.CompletedThisMonth,
                     s.EarnedThisMonth, s.CommissionThisMonth, s.PricesSaved, s.Booked, s.Completed, s.Cancelled));
             })
             .WithName("GetProviderSummary").WithSummary("Today's jobs, this month's earnings and the last 30 days, for the provider's dashboard.")

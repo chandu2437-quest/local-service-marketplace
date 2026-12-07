@@ -10,11 +10,18 @@ import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/form";
 import { Page } from "@/components/ui/page";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { ReviewForm } from "@/components/growth/forms";
+import { ReviewCard } from "@/components/growth/reviews";
 import { getBooking } from "@/managers/booking-manager";
+import { getBookingReview } from "@/managers/growth-manager";
 
 export const metadata: Metadata = { title: "Booking" };
 
-const notices = { paid: "Payment received. Your booking is confirmed.", cancelled: "The booking was cancelled." };
+const notices = {
+  paid: "Payment received. Your booking is confirmed.",
+  cancelled: "The booking was cancelled.",
+  reviewed: "Thank you. Your review is published.",
+};
 
 const explanations: Record<string, string> = {
   PaymentPending: "Your time is reserved while you pay. It is released if payment does not arrive in time.",
@@ -38,6 +45,8 @@ async function BookingDetails({ params, searchParams }: PageProps<"/bookings/[bo
   const path = `/bookings/${bookingId}`;
   const booking = await getBooking(bookingId, path);
   if (!booking) notFound();
+  // Only the customer of a finished job can review it; for anyone else there is nothing to show.
+  const reviewState = booking.status === "Completed" ? await getBookingReview(bookingId, path) : null;
   // Coming back from the payment partner's page proves nothing: the booking's own status says whether it is paid.
   const returned = first(query.notice) === "returned";
   const notice = !returned
@@ -66,6 +75,24 @@ async function BookingDetails({ params, searchParams }: PageProps<"/bookings/[bo
             </ButtonLink>
           </div>
         </Card>
+        {reviewState?.review ? (
+          <Card>
+            <h2 className="text-base font-semibold">Your review</h2>
+            {reviewState.status === "Hidden" ? (
+              <p className="mt-1 text-sm text-muted">Our team took this review down, so others cannot see it. Report a problem below if you think that was a mistake.</p>
+            ) : null}
+            <div className="mt-3">
+              <ReviewCard review={reviewState.review} />
+            </div>
+          </Card>
+        ) : reviewState?.canReview ? (
+          <Card>
+            <h2 className="text-base font-semibold">Review this job</h2>
+            <div className="mt-3">
+              <ReviewForm bookingId={booking.id} />
+            </div>
+          </Card>
+        ) : null}
         {booking.status !== "PaymentPending" && booking.status !== "Expired" ? (
           <Card>
             <h2 className="text-base font-semibold">Something went wrong?</h2>

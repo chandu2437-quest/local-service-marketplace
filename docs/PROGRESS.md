@@ -228,7 +228,7 @@ Open: messages between consumer and provider, photos, email opt-out and SMS, a s
 of requests, more than one application instance (ADR 0011); the request settings are
 defaults for the founder to review.
 
-## Sprint 6: Operations — in progress
+## Sprint 6: Operations — complete
 
 Blueprint acceptance: *admin, refunds, reviews, deals, analytics; audit and reconciliation.*
 
@@ -255,13 +255,34 @@ emails for cases and staff refunds. New settings `Operations:CaseResponseHours`,
 
 Test counts on 2026-12-07: 227 unit, 138 integration, 146 web unit, 104 end-to-end.
 
-### Still to do in Sprint 6
+### Part 2: reviews, deals, analytics — complete
 
-Reviews (verified, one per completed booking, moderation), deals, analytics (provider
-dashboard, revenue reports), and paying providers after a job (needs the founder's
-decision on when).
+| Acceptance | Evidence |
+|---|---|
+| Verified reviews: completed bookings only, one per booking, moderated | `ReviewsDealsReportsTests.Only_the_customer_of_a_completed_booking_can_review_it_once_and_an_admin_can_hide_it`; `ReviewRulesTests`; e2e `a customer reviews a completed job...` |
+| Deals lower every price of their service; saved prices never change | `ReviewsDealsReportsTests.A_deal_lowers_every_price_of_its_service_while_it_runs_and_saved_prices_never_change`; `DealRulesTests`; e2e `a business runs a deal that customers see, then ends it` |
+| Analytics agree with bookings and the ledger | `ReviewsDealsReportsTests.Figures_for_a_provider_and_for_the_marketplace_follow_from_bookings_and_the_ledger`; `BookingRulesTests` (earnings); e2e `staff read the monthly report` |
 
-## Sprint 7 — not started
+Delivered (ADR 0013): Reviews module; deals in Catalog applied by the pricing engine;
+provider summary and monthly revenue report; migration `ReviewsAndDeals`. Web: review on
+the booking page, reviews and deals on the storefront, "Deals near you", deal management
+and "How you are doing" for businesses, admin Reviews and Reports. New settings
+`Reviews:WindowDays`, `FeatureFlags:LocalDeals` now on in Development and Staging, web
+`FEATURE_LOCAL_DEALS`. Also fixed: drop-down fields lost the chosen option after a
+rejected submit.
+
+Test counts on 2026-12-07: 246 unit, 142 integration, 151 web unit, 110 end-to-end.
+
+### Open after Sprint 6
+
+Paying providers after a job (transfers), which needs the founder's decision on when;
+ratings in search results; provider replies to reviews; storefront visit counts; cases
+without a booking and attachments on cases; more than one application instance for
+scheduled work. The settings added in this sprint are defaults for the founder to review.
+
+## Sprint 7: Pilot — next
+
+Before starting, re-run the checks in the README ("Check everything").
 
 7 Pilot.
 

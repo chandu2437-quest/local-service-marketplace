@@ -56,7 +56,7 @@ public sealed record AddTimeOffRequest(DateTimeOffset StartUtc, DateTimeOffset E
 /// <param name="EarnedThisMonth">The provider's share of jobs completed this month (paid, less refunds and commission). Not a payout.</param>
 /// <param name="PricesSaved">Prices customers saved for this provider's services in the last 30 days.</param>
 /// <param name="Booked">Paid bookings made in the last 30 days.</param>
-public sealed record ProviderSummaryResponse(
+public sealed record ProviderDashboardResponse(
     Guid ProviderId, string TimeZoneId, string Currency, int JobsToday, DateTimeOffset? NextJobUtc,
     int CompletedThisMonth, long EarnedThisMonth, long CommissionThisMonth,
     int PricesSaved, int Booked, int Completed, int Cancelled);

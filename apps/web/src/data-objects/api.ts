@@ -2508,6 +2508,30 @@ export interface components {
             windows: components["schemas"]["WorkingWindowDto"][];
             timeOff: components["schemas"]["TimeOffResponse"][];
         };
+        ProviderDashboardResponse: {
+            /** Format: uuid */
+            providerId: string;
+            timeZoneId: string;
+            currency: string;
+            /** Format: int32 */
+            jobsToday: number | string;
+            /** Format: date-time */
+            nextJobUtc: null | string;
+            /** Format: int32 */
+            completedThisMonth: number | string;
+            /** Format: int64 */
+            earnedThisMonth: number | string;
+            /** Format: int64 */
+            commissionThisMonth: number | string;
+            /** Format: int32 */
+            pricesSaved: number | string;
+            /** Format: int32 */
+            booked: number | string;
+            /** Format: int32 */
+            completed: number | string;
+            /** Format: int32 */
+            cancelled: number | string;
+        };
         ProviderMatchResponse: {
             slug: string;
             displayName: string;
@@ -6420,7 +6444,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProviderSummaryResponse"];
+                    "application/json": components["schemas"]["ProviderDashboardResponse"];
                 };
             };
             /** @description Forbidden */
