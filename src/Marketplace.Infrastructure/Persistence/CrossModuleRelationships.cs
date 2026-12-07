@@ -1,6 +1,7 @@
 using Marketplace.Modules.Bookings.DataObjects;
 using Marketplace.Modules.Catalog.DataObjects;
 using Marketplace.Modules.Identity.DataObjects;
+using Marketplace.Modules.Operations.DataObjects;
 using Marketplace.Modules.Payments.DataObjects;
 using Marketplace.Modules.Pricing.DataObjects;
 using Marketplace.Modules.Providers.DataObjects;
@@ -57,6 +58,18 @@ internal static class CrossModuleRelationships
             offer.HasOne<Provider>().WithMany().HasForeignKey(o => o.ProviderId).OnDelete(DeleteBehavior.Restrict);
             offer.HasOne<Service>().WithMany().HasForeignKey(o => o.ServiceId).OnDelete(DeleteBehavior.Restrict);
             offer.HasOne<Quote>().WithMany().HasForeignKey(o => o.QuoteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Cases and staff refunds keep pointing at the booking and the people they are about.
+        modelBuilder.Entity<SupportCase>(supportCase =>
+        {
+            supportCase.HasOne<Booking>().WithMany().HasForeignKey(c => c.BookingId).OnDelete(DeleteBehavior.Restrict);
+            supportCase.HasOne<User>().WithMany().HasForeignKey(c => c.OpenedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<RefundRequest>(refund =>
+        {
+            refund.HasOne<Booking>().WithMany().HasForeignKey(r => r.BookingId).OnDelete(DeleteBehavior.Restrict);
+            refund.HasOne<User>().WithMany().HasForeignKey(r => r.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Payment>().HasOne<Booking>().WithMany().HasForeignKey(p => p.BookingId).OnDelete(DeleteBehavior.Restrict);

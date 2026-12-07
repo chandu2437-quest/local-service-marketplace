@@ -182,4 +182,47 @@ public sealed class AddressProtectorTests
         stored[^1] ^= 1;
         Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => Protector().Unprotect(stored));
     }
+
+    [Fact]
+    public void Staff_can_settle_what_the_two_sides_left_open()
+    {
+        Assert.Equal(BookingStatus.Cancelled, BookingRules.Next(BookingStatus.InProgress, BookingAction.Cancel, BookingActor.Staff));
+        Assert.Null(BookingRules.Next(BookingStatus.InProgress, BookingAction.Cancel, BookingActor.Consumer));
+        Assert.Null(BookingRules.Next(BookingStatus.InProgress, BookingAction.Cancel, BookingActor.Provider));
+        Assert.Equal(BookingStatus.Completed, BookingRules.Next(BookingStatus.Confirmed, BookingAction.Complete, BookingActor.Staff));
+        Assert.Equal(BookingStatus.Completed, BookingRules.Next(BookingStatus.InProgress, BookingAction.Complete, BookingActor.Staff));
+        Assert.Null(BookingRules.Next(BookingStatus.Confirmed, BookingAction.Complete, BookingActor.Provider));
+        Assert.Null(BookingRules.Next(BookingStatus.PaymentPending, BookingAction.Complete, BookingActor.Staff));
+        Assert.Null(BookingRules.Next(BookingStatus.Completed, BookingAction.Cancel, BookingActor.Staff));
+        Assert.Null(BookingRules.Next(BookingStatus.Confirmed, BookingAction.Start, BookingActor.Staff));
+    }
+
+    [Fact]
+    public void Staff_are_shown_the_bookings_that_need_a_look()
+    {
+        var now = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+        BookingAttention For(BookingStatus status, double endHoursAgo, double updatedDaysAgo = 0) =>
+            BookingRules.Attention(status, now.AddHours(-endHoursAgo), now.AddDays(-updatedDaysAgo), now);
+
+        Assert.Equal(BookingAttention.AwaitingPayment, For(BookingStatus.PaymentPending, -48));
+        Assert.Equal(BookingAttention.None, For(BookingStatus.Confirmed, -1));
+        Assert.Equal(BookingAttention.NotStarted, For(BookingStatus.Confirmed, 0));
+        Assert.Equal(BookingAttention.None, For(BookingStatus.InProgress, 11));
+        Assert.Equal(BookingAttention.NotCompleted, For(BookingStatus.InProgress, 12));
+        Assert.Equal(BookingAttention.RecentlyCancelled, For(BookingStatus.Cancelled, 0, updatedDaysAgo: 14));
+        Assert.Equal(BookingAttention.None, For(BookingStatus.Cancelled, 0, updatedDaysAgo: 15));
+        Assert.Equal(BookingAttention.None, For(BookingStatus.Completed, 100));
+        Assert.Equal(BookingAttention.None, For(BookingStatus.Expired, 100));
+    }
+
+    [Theory]
+    [InlineData("BK-1A2B3C4D", "1A2B3C4D")]
+    [InlineData(" bk-1a2b3c4d ", "1A2B3C4D")]
+    [InlineData("1a2b3c4d", "1A2B3C4D")]
+    [InlineData("BK-1A2B3C4", null)]
+    [InlineData("BK-1A2B3C4Z", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void A_search_text_is_read_as_a_booking_reference(string? search, string? tail) =>
+        Assert.Equal(tail, BookingRules.ReferenceTail(search));
 }

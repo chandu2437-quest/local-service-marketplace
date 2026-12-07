@@ -1,6 +1,7 @@
 using Marketplace.Modules.Bookings.BusinessObjects;
 using Marketplace.Modules.Bookings.Contracts;
 using Marketplace.Modules.Bookings.Managers;
+using Marketplace.SharedKernel.Auth;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -116,7 +117,34 @@ internal static class BookingEndpoints
                 return TypedResults.NoContent();
             })
             .WithName("RemoveProviderTimeOff").ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+
+        // ---- Platform staff ----------------------------------------------------------------
+        var admin = endpoints.MapGroup("/admin/bookings").WithTags("Admin");
+
+        admin.MapGet("", async Task<Ok<IReadOnlyList<StaffBookingResponse>>> (
+                BookingStatus? status, BookingAttention? attention, bool? attentionOnly, Guid? providerId, string? search, int? limit,
+                IBookingManager manager, CancellationToken ct) =>
+                TypedResults.Ok<IReadOnlyList<StaffBookingResponse>>([.. (await manager.ListForStaffAsync(
+                    new StaffBookingQuery(status, attention, attentionOnly ?? false, providerId, search, limit), ct)).Select(ToResponse)]))
+            .WithName("AdminListBookings").RequireAuthorization(Policies.PlatformStaff)
+            .WithSummary("Bookings of every provider, newest first. 'attentionOnly' keeps those staff should look at; 'search' takes a reference (BK-...) or an id.")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        admin.MapGet("/{bookingId:guid}", async Task<Ok<StaffBookingResponse>> (Guid bookingId, IBookingManager manager, CancellationToken ct) =>
+                TypedResults.Ok(ToResponse(await manager.GetForStaffAsync(bookingId, ct))))
+            .WithName("AdminGetBooking").RequireAuthorization(Policies.PlatformStaff).ProducesProblem(StatusCodes.Status404NotFound);
+
+        admin.MapPost("/{bookingId:guid}/complete", async Task<Ok<StaffBookingResponse>> (
+                Guid bookingId, CompleteBookingAsStaffRequest request, IBookingManager manager, CancellationToken ct) =>
+                TypedResults.Ok(ToResponse(await manager.CompleteAsStaffAsync(bookingId, request.Reason, ct))))
+            .WithName("AdminCompleteBooking").RequireAuthorization(Policies.PlatformAdmin)
+            .WithSummary("Closes a job the provider left open as done. The reason is recorded in the audit log.")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
+
+    private static StaffBookingResponse ToResponse(StaffBookingView view) =>
+        new(ToResponse(view.Booking), view.Attention, view.ConsumerName, view.ConsumerEmail);
 
     private static ProviderCalendarResponse ToResponse(ProviderCalendar calendar) =>
         new(calendar.TravelBufferMinutes, [.. calendar.Windows.Select(w => new WorkingWindowDto(w.Day, w.StartMinute, w.EndMinute))],

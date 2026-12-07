@@ -3,6 +3,7 @@ using Marketplace.Modules.Catalog;
 using Marketplace.Modules.Discovery;
 using Marketplace.Modules.Identity;
 using Marketplace.Modules.Notifications;
+using Marketplace.Modules.Operations;
 using Marketplace.Modules.Payments;
 using Marketplace.Modules.Pricing;
 using Marketplace.Modules.Providers;
@@ -25,5 +26,6 @@ public static class Modules
         new BookingsModule(),
         new RequestsModule(),
         new NotificationsModule(),
+        new OperationsModule(),
     ];
 }

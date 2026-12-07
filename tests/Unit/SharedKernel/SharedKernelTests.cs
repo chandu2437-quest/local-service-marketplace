@@ -93,3 +93,32 @@ public sealed class ProviderTypeTests
     public void Unlimited_type_always_allows_members() =>
         Assert.True(new ProviderType("organization", "Organization", "", MaxMembers: null).AllowsAnotherMember(500));
 }
+
+public sealed class OutboxEventTests
+{
+    [Fact]
+    public void Missing_empty_and_wrongly_typed_values_read_as_nothing_instead_of_failing()
+    {
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            id = Guid.Parse("00000000-0000-0000-0000-000000000001"), empty = (Guid?)null, number = 42, text = "hello",
+            time = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero), ids = new object?[] { Guid.Parse("00000000-0000-0000-0000-000000000002"), null, 7, "not-an-id" },
+        });
+        var e = new Marketplace.SharedKernel.Messaging.OutboxEvent(Guid.NewGuid(), "test", payload, DateTimeOffset.UtcNow);
+
+        Assert.Equal(Guid.Parse("00000000-0000-0000-0000-000000000001"), e.Guid("id"));
+        Assert.Null(e.Guid("empty"));
+        Assert.Null(e.Guid("number"));
+        Assert.Null(e.Guid("missing"));
+        Assert.Equal(42, e.Number("number"));
+        Assert.Null(e.Number("text"));
+        Assert.Null(e.Number("empty"));
+        Assert.Equal("hello", e.Text("text"));
+        Assert.Null(e.Text("number"));
+        Assert.Equal(new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero), e.Time("time"));
+        Assert.Null(e.Time("number"));
+        Assert.Null(e.Time("empty"));
+        Assert.Equal([Guid.Parse("00000000-0000-0000-0000-000000000002")], e.Guids("ids"));
+        Assert.Empty(e.Guids("text"));
+    }
+}

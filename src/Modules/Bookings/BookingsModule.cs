@@ -29,6 +29,7 @@ public sealed class BookingsModule : IModule
         services.AddScoped<IScheduleManager, ScheduleManager>();
         services.AddScoped<IBookingManager, BookingManager>();
         services.AddScoped<IPaymentOutcomeHandler, BookingPaymentOutcomes>();
+        services.AddScoped<IBookingDirectory, BookingDirectory>();
         services.AddScoped<ISeedContributor, BookingsSeeder>();
     }
 

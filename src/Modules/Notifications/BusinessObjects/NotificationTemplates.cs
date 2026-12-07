@@ -23,7 +23,8 @@ public static class NotificationTemplates
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
 
     public static bool Covers(string type) => type is
-        "request.matched" or "offer.submitted" or "offer.accepted" or "offer.closed" or "booking.confirmed" or "booking.cancelled";
+        "request.matched" or "offer.submitted" or "offer.accepted" or "offer.closed" or "booking.confirmed" or "booking.cancelled"
+        or "case.opened" or "case.replied" or "case.resolved" or "payment.refunded";
 
     public static IReadOnlyList<NotificationDraft> For(OutboxEvent e, string? siteUrl)
     {
@@ -85,10 +86,45 @@ public static class NotificationTemplates
                         + Link("Your calendar:", $"/business/{providerId}/calendar")),
                 ];
 
+            // Cases: the email says that something happened and where to read it, never what was written.
+            case "case.opened" or "case.replied" or "case.resolved"
+                when e.Guid("caseId") is { } caseId && e.Guid("openedByUserId") is { } opener && reference is not null:
+                var about = e.Text("bookingReference") is { } booking ? $" about booking {booking}" : "";
+                var (subject, text) = e.Type switch
+                {
+                    "case.opened" => ($"We received your report ({reference})",
+                        $"Thank you for telling us. Your report{about} has the reference {reference} and our support team will answer it"
+                        + (CaseResponseHours(e) is { } hours ? $" within {Duration(hours)}." : " as soon as it can.")),
+                    "case.replied" => ($"Support replied to your report ({reference})", $"Our support team wrote to you in your report {reference}{about}."),
+                    _ => ($"Your report {reference} is resolved", $"Our support team resolved your report {reference}{about}. What was decided is in the report."),
+                };
+                return [new NotificationDraft(e.Type, Audience.User(opener), subject, text + Link("Your report:", $"/support/cases/{caseId}"))];
+
+            case "payment.refunded" when e.Guid("bookingId") is { } bookingId && e.Guid("consumerUserId") is { } consumer
+                                         && e.Number("amount") is { } refunded && e.Text("currency") is { } refundCurrency && reference is not null:
+                var what = e.Text("serviceName") is { } paidService && e.Text("providerName") is { } paidProvider ? $" ({paidService} with {paidProvider})" : "";
+                return [new NotificationDraft("payment.refunded", Audience.User(consumer),
+                    $"Refund of {Money(refunded, refundCurrency)} for booking {reference}",
+                    $"We refunded {Money(refunded, refundCurrency)} for your booking {reference}{what}. It goes back to the way you paid; banks usually show it within 5 to 10 days."
+                    + Link("Your booking:", $"/bookings/{bookingId}"))];
+
             default:
                 return [];
         }
     }
+
+    private static long? CaseResponseHours(OutboxEvent e) =>
+        e.Payload.ValueKind == System.Text.Json.JsonValueKind.Object && e.Payload.TryGetProperty("extra", out var extra)
+        && extra.ValueKind == System.Text.Json.JsonValueKind.Object && extra.TryGetProperty("responseHours", out var hours) && hours.TryGetInt64(out var value)
+            ? value
+            : null;
+
+    private static string Duration(long hours) => hours switch
+    {
+        1 => "one hour",
+        < 48 => $"{hours} hours",
+        _ => $"{hours / 24} days",
+    };
 
     public static string Money(long minorUnits, string currency) => $"{(minorUnits / 100m).ToString("N2", English)} {currency}";
 

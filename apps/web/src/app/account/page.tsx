@@ -65,6 +65,9 @@ async function Account() {
               Your requests
             </ButtonLink>
           ) : null}
+          <ButtonLink href="/account/support" variant="secondary">
+            Your reports
+          </ButtonLink>
           <ButtonLink href="/business" variant="secondary">
             Your businesses
           </ButtonLink>

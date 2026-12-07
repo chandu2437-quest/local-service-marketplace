@@ -16,6 +16,8 @@ public interface IRequestStore
     Task<Offer?> FindOfferAsync(Guid offerId, CancellationToken cancellationToken);
     Task<Offer?> FindOfferByQuoteAsync(Guid quoteId, CancellationToken cancellationToken);
     Task<IReadOnlyList<RequestAggregate>> ListByConsumerAsync(Guid consumerUserId, int limit, CancellationToken cancellationToken);
+    /// <summary>Requests of every consumer, newest first. Not tracked: for reading only.</summary>
+    Task<IReadOnlyList<RequestAggregate>> ListForStaffAsync(RequestStatus? status, int limit, CancellationToken cancellationToken);
     /// <summary>Requests a provider was invited to, newest invitation first.</summary>
     Task<IReadOnlyList<RequestAggregate>> ListByProviderAsync(Guid providerId, DateTimeOffset since, int limit, CancellationToken cancellationToken);
     Task<int> CountOpenAsync(Guid consumerUserId, DateTimeOffset now, CancellationToken cancellationToken);
@@ -52,6 +54,13 @@ internal sealed class RequestStore(IMarketplaceDb db) : IRequestStore
     public async Task<IReadOnlyList<RequestAggregate>> ListByConsumerAsync(Guid consumerUserId, int limit, CancellationToken cancellationToken) =>
         await LoadAsync(await db.Set<ServiceRequest>().Where(r => r.ConsumerUserId == consumerUserId)
             .OrderByDescending(r => r.CreatedAtUtc).Take(limit).ToListAsync(cancellationToken), cancellationToken);
+
+    public async Task<IReadOnlyList<RequestAggregate>> ListForStaffAsync(RequestStatus? status, int limit, CancellationToken cancellationToken)
+    {
+        var requests = db.Set<ServiceRequest>().AsNoTracking();
+        if (status is { } wanted) requests = requests.Where(r => r.Status == wanted);
+        return await LoadAsync(await requests.OrderByDescending(r => r.CreatedAtUtc).Take(limit).ToListAsync(cancellationToken), cancellationToken);
+    }
 
     public async Task<IReadOnlyList<RequestAggregate>> ListByProviderAsync(Guid providerId, DateTimeOffset since, int limit, CancellationToken cancellationToken)
     {

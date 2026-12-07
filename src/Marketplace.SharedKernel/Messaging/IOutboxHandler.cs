@@ -6,7 +6,8 @@ namespace Marketplace.SharedKernel.Messaging;
 public sealed record OutboxEvent(Guid Id, string Type, JsonElement Payload, DateTimeOffset OccurredAtUtc)
 {
     public Guid? Guid(string name) =>
-        Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value) && value.TryGetGuid(out var id) ? id : null;
+        Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String && value.TryGetGuid(out var id) ? id : null;
 
     public string? Text(string name) =>
         Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
@@ -14,14 +15,16 @@ public sealed record OutboxEvent(Guid Id, string Type, JsonElement Payload, Date
             : null;
 
     public long? Number(string name) =>
-        Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value) && value.TryGetInt64(out var number) ? number : null;
+        Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
 
     public DateTimeOffset? Time(string name) =>
-        Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value) && value.TryGetDateTimeOffset(out var time) ? time : null;
+        Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.String && value.TryGetDateTimeOffset(out var time) ? time : null;
 
     public IReadOnlyList<Guid> Guids(string name) =>
         Payload.ValueKind == JsonValueKind.Object && Payload.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
-            ? [.. value.EnumerateArray().Where(item => item.TryGetGuid(out _)).Select(item => item.GetGuid())]
+            ? [.. value.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String && item.TryGetGuid(out _)).Select(item => item.GetGuid())]
             : [];
 }
 

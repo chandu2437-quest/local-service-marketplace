@@ -36,6 +36,11 @@ public sealed class PaymentsModule : IModule
                 ? provider.GetRequiredService<StripePaymentProcessor>()
                 : provider.GetRequiredService<SandboxPaymentProcessor>());
         services.AddScoped<IPaymentStore, PaymentStore>();
+        services.AddScoped<IPaymentOperationsStore, PaymentOperationsStore>();
+        services.AddScoped<PaymentRefunds>();
+        services.AddScoped<IRefundManager, RefundManager>();
+        services.AddScoped<IReconciliationManager, ReconciliationManager>();
+        services.AddHostedService<ReconciliationService>();
         services.AddScoped<PaymentManager>();
         services.AddScoped<IPaymentManager>(provider => provider.GetRequiredService<PaymentManager>());
         services.AddScoped<IPaymentWebhookHandler>(provider => provider.GetRequiredService<PaymentManager>());
@@ -47,5 +52,9 @@ public sealed class PaymentsModule : IModule
     public void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PaymentsModule).Assembly);
 
-    public void MapEndpoints(IEndpointRouteBuilder endpoints) => PaymentEndpoints.Map(endpoints);
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        PaymentEndpoints.Map(endpoints);
+        PaymentAdminEndpoints.Map(endpoints);
+    }
 }

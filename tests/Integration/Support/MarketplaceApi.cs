@@ -67,6 +67,9 @@ public sealed class MarketplaceApi : IAsyncLifetime
             builder.UseSetting("Requests:SweepSeconds", "0");
             builder.UseSetting("Requests:InitialMatchCount", "3");
             builder.UseSetting("Requests:MaxMatchCount", "5");
+            // Reconciliation is started by hand; refunds of 50.00 and more need a second admin.
+            builder.UseSetting("Payments:ReconciliationHours", "0");
+            builder.UseSetting("Payments:RefundApprovalThreshold", "5000");
         });
         _ = _factory.Server; // start the host: migrates and seeds
     }

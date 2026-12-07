@@ -66,6 +66,17 @@ async function BookingDetails({ params, searchParams }: PageProps<"/bookings/[bo
             </ButtonLink>
           </div>
         </Card>
+        {booking.status !== "PaymentPending" && booking.status !== "Expired" ? (
+          <Card>
+            <h2 className="text-base font-semibold">Something went wrong?</h2>
+            <p className="mt-1 text-sm text-muted">Tell our support team. They read every report and answer by email and on this site.</p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <ButtonLink href={`/support/new?booking=${booking.id}`} variant="secondary">
+                Report a problem
+              </ButtonLink>
+            </div>
+          </Card>
+        ) : null}
         {booking.canCancel ? (
           <Card>
             <h2 className="text-base font-semibold">Need to cancel?</h2>

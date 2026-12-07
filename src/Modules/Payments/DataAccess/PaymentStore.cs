@@ -20,6 +20,11 @@ public interface IPaymentStore
     void Add(PaymentEvent paymentEvent);
     void Add(LedgerEntry entry);
     void Add(PayoutAccount account);
+    /// <summary>
+    /// Serializes everything that returns money on one booking's payment, so two refunds can
+    /// never both count on the same remaining amount. Held until the current transaction ends.
+    /// </summary>
+    Task LockPaymentAsync(Guid bookingId, CancellationToken cancellationToken);
     /// <summary>Uses the unit of work's open transaction, or starts one.</summary>
     Task<IDbContextTransaction?> BeginTransactionAsync(CancellationToken cancellationToken);
     /// <summary>Saves; false when another unit of work already recorded the same event or changed the same payment.</summary>
@@ -61,6 +66,17 @@ internal sealed class PaymentStore(IMarketplaceDb db) : IPaymentStore
     public void Add(LedgerEntry entry) => db.Set<LedgerEntry>().Add(entry);
 
     public void Add(PayoutAccount account) => db.Set<PayoutAccount>().Add(account);
+
+    public async Task LockPaymentAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("Lock the payment inside a transaction.");
+        var resource = $"payment:{bookingId:N}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
+            IF @result < 0 THROW 51000, 'Could not lock the payment.', 1;
+            """, cancellationToken);
+    }
 
     public async Task<IDbContextTransaction?> BeginTransactionAsync(CancellationToken cancellationToken) =>
         db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;

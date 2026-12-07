@@ -35,11 +35,18 @@ public interface IBookingManager
     Task<BookingView> CancelAsync(Guid bookingId, string? reason, CancellationToken cancellationToken);
     Task<BookingView> StartAsync(Guid bookingId, CancellationToken cancellationToken);
     Task<BookingView> CompleteAsync(Guid bookingId, CancellationToken cancellationToken);
+
+    // ---- platform staff ----
+    /// <summary>Bookings of every provider, newest first. Admin and support.</summary>
+    Task<IReadOnlyList<StaffBookingView>> ListForStaffAsync(StaffBookingQuery query, CancellationToken cancellationToken);
+    Task<StaffBookingView> GetForStaffAsync(Guid bookingId, CancellationToken cancellationToken);
+    /// <summary>Closes a job the provider left open as done. Admin only; the reason is recorded.</summary>
+    Task<StaffBookingView> CompleteAsStaffAsync(Guid bookingId, string? reason, CancellationToken cancellationToken);
 }
 
 internal sealed class BookingManager(
     IBookingStore store, Occupancy occupancy, IAddressProtector protector, IQuoteManager quotes, IServiceManager services,
-    IPaymentManager payments, IPayoutManager payouts, IEnumerable<IQuoteUseGuard> quoteGuards, ICurrentActor actor, IAuditLog audit, IOutbox outbox,
+    IPaymentManager payments, IPayoutManager payouts, IEnumerable<IQuoteUseGuard> quoteGuards, IUserDirectory users, ICurrentActor actor, IAuditLog audit, IOutbox outbox,
     IOptions<BookingsOptions> options, IOptions<PaymentsOptions> paymentOptions, TimeProvider clock)
     : IBookingManager
 {
@@ -249,6 +256,60 @@ internal sealed class BookingManager(
     public Task<BookingView> CompleteAsync(Guid bookingId, CancellationToken cancellationToken) =>
         ProviderActionAsync(bookingId, BookingAction.Complete, "booking.completed", cancellationToken);
 
+    // ---- platform staff -------------------------------------------------------------------
+
+    public async Task<IReadOnlyList<StaffBookingView>> ListForStaffAsync(StaffBookingQuery query, CancellationToken cancellationToken)
+    {
+        RequireStaff();
+        if (query.Status is { } status && !Enum.IsDefined(status)) throw Errors.Invalid("status", "Unknown status.");
+        if (query.Attention is { } attention && !Enum.IsDefined(attention)) throw Errors.Invalid("attention", "Unknown value.");
+        if (query.Search is { Length: > 100 }) throw Errors.Invalid("search", "Must be 100 characters or fewer.");
+        var bookings = await store.ListForStaffAsync(query, clock.GetUtcNow(), Math.Clamp(query.Limit ?? 50, 1, MaxListSize), cancellationToken);
+        return await ToStaffViewsAsync(bookings, cancellationToken);
+    }
+
+    public async Task<StaffBookingView> GetForStaffAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        RequireStaff();
+        var booking = (await store.GetManyAsync([bookingId], cancellationToken)).FirstOrDefault() ?? throw Errors.NotFound("Booking not found.");
+        return (await ToStaffViewsAsync([booking], cancellationToken))[0];
+    }
+
+    public async Task<StaffBookingView> CompleteAsStaffAsync(Guid bookingId, string? reason, CancellationToken cancellationToken)
+    {
+        RequireStaff();
+        if (!actor.CanWriteAllTenants) throw Errors.Forbidden();
+        new ValidationErrors().Required("reason", reason, BookingRules.MaxReasonLength).ThrowIfAny();
+        var booking = await store.FindAsync(bookingId, cancellationToken) ?? throw Errors.NotFound("Booking not found.");
+        // Staff never settle a booking they are a party to.
+        if (RoleIn(booking) != BookingActor.Staff) throw Errors.Forbidden("You are a party to this booking, so another member of staff has to settle it.");
+        await ExpireIfDueAsync(booking, cancellationToken);
+        Move(booking, BookingAction.Complete, BookingActor.Staff);
+        audit.Record("booking.completed", "Booking", booking.Id.ToString(), reason!.Trim(), new { by = nameof(BookingActor.Staff) });
+        outbox.Enqueue(BookingEvents.Completed, BookingEvents.Describe(booking, by: nameof(BookingActor.Staff)));
+        await store.SaveAsync(cancellationToken);
+        return await GetForStaffAsync(bookingId, cancellationToken);
+    }
+
+    private void RequireStaff()
+    {
+        RequireUser();
+        if (actor.PlatformRole is not (PlatformRole.Admin or PlatformRole.Support)) throw Errors.Forbidden();
+    }
+
+    private async Task<IReadOnlyList<StaffBookingView>> ToStaffViewsAsync(IReadOnlyList<Booking> bookings, CancellationToken cancellationToken)
+    {
+        var views = await ToViewsAsync(bookings, _ => BookingActor.Staff, cancellationToken);
+        var people = await users.GetAsync([.. bookings.Select(b => b.ConsumerUserId).Distinct()], cancellationToken);
+        var now = clock.GetUtcNow();
+        return [.. bookings.Zip(views, (booking, view) =>
+        {
+            var person = people.GetValueOrDefault(booking.ConsumerUserId);
+            return new StaffBookingView(view, BookingRules.Attention(view.Status, booking.EndUtc, booking.UpdatedAtUtc, now),
+                person?.DisplayName ?? "", person?.Email ?? "");
+        })];
+    }
+
     // ---- helpers --------------------------------------------------------------------------
 
     private async Task<BookingView> ProviderActionAsync(Guid bookingId, BookingAction action, string auditAction, CancellationToken cancellationToken)
@@ -256,7 +317,7 @@ internal sealed class BookingManager(
         var (booking, role) = await ForActionAsync(bookingId, cancellationToken);
         Move(booking, action, role);
         audit.Record(auditAction, "Booking", booking.Id.ToString());
-        if (action == BookingAction.Complete) outbox.Enqueue("booking.completed", new { bookingId = booking.Id, booking.ProviderId });
+        if (action == BookingAction.Complete) outbox.Enqueue(BookingEvents.Completed, BookingEvents.Describe(booking, by: role.ToString()));
         await store.SaveAsync(cancellationToken);
         return await GetAsync(bookingId, cancellationToken);
     }
