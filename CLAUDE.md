@@ -44,8 +44,11 @@
   handlers must tolerate seeing an event twice. Event payloads never carry addresses or contact details.
 - Cross-module calls go through small read-only contracts in `SharedKernel/ModuleContracts`;
   keep their implementations free of other modules' contracts to avoid dependency cycles.
-- Never commit to `main`: work on a branch, open a pull request, merge when CI is green.
-  Merging deploys the Staging preview automatically (`deploy` job, `infra/azure/deploy.sh`, ADR 0007).
+- Never commit to `main`: work on a branch and open a pull request. The founder merges; never merge
+  or deploy yourself, even when CI is green. Merging deploys the Staging preview automatically
+  (`deploy` job, `infra/azure/deploy.sh`, ADR 0007).
+- Before building a sprint or a larger piece, write a short plan and wait for the founder's OK.
+  One feature per pull request; stop after each.
   Never print or commit secrets.
 - Email goes through `IEmailSender` only; the sandbox adapter stores messages (read them at
   `/dev/mailbox` or `GET /v1/dev/mailbox?to=` in Development). Never log codes or addresses.
