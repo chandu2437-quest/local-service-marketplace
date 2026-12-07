@@ -84,7 +84,7 @@ public sealed class NotificationTemplatesTests
         // An event written before notifications existed (no names, no reference).
         Assert.Empty(NotificationTemplates.For(Event("booking.confirmed", new { bookingId = Thing, providerId = Provider, consumerUserId = Consumer, startUtc = DateTimeOffset.UtcNow }), Site));
         Assert.Empty(NotificationTemplates.For(Event("booking.completed", new { bookingId = Thing }), Site));
-        Assert.False(NotificationTemplates.Covers("booking.completed"));
+        Assert.False(NotificationTemplates.Covers("booking.started"));
         Assert.True(NotificationTemplates.Covers("offer.closed"));
     }
 
@@ -122,5 +122,19 @@ public sealed class NotificationTemplatesTests
         Assert.Contains("(Tidy up with Sparkle)", draft.Body);
         Assert.Contains($"https://web.example/bookings/{Thing}", draft.Body);
         Assert.Empty(NotificationTemplates.For(Event("payment.refunded", new { bookingId = Thing, consumerUserId = Consumer, amount = 2500, currency = "USD" }), Site));
+    }
+
+    [Fact]
+    public void The_consumer_is_invited_to_review_a_completed_job()
+    {
+        var draft = Assert.Single(NotificationTemplates.For(Event("booking.completed", new
+        {
+            bookingId = Thing, consumerUserId = Consumer, providerId = Provider, reference = "BK-9999AAAA", serviceName = "Tidy up", providerName = "Sparkle",
+        }), Site));
+
+        Assert.Equal((Audience.User(Consumer), "How was Tidy up with Sparkle?"), (draft.Audience, draft.Subject));
+        Assert.Contains($"https://web.example/bookings/{Thing}", draft.Body);
+        // Events written before this email existed carry too little to send it.
+        Assert.Empty(NotificationTemplates.For(Event("booking.completed", new { bookingId = Thing, providerId = Provider }), Site));
     }
 }

@@ -14,6 +14,10 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { loadOrNoAccess } from "@/managers/action-support";
 import { requireUser } from "@/managers/auth-manager";
+import { formatWhen } from "@/business-objects/booking";
+import { share } from "@/business-objects/growth";
+import { formatMoney } from "@/business-objects/money";
+import { dealsEnabled, getProviderSummary } from "@/managers/growth-manager";
 import { getProviderOnboarding, getProviderWorkspace } from "@/managers/provider-manager";
 
 export const metadata: Metadata = { title: "Your business" };
@@ -40,7 +44,7 @@ async function Dashboard({ params, searchParams }: PageProps<"/business/[provide
   await requireUser(here);
   const workspace = await loadOrNoAccess(() => getProviderWorkspace(providerId, here));
   if (!workspace) return <NoBusinessAccess />;
-  const onboarding = await getProviderOnboarding(providerId, here);
+  const [onboarding, summary] = await Promise.all([getProviderOnboarding(providerId, here), getProviderSummary(providerId, here)]);
   const notice = noticeText(notices, (await searchParams).notice);
   const rejectionReason = onboarding?.verificationStatus === "Rejected" ? onboarding.reviewReason : null;
 
@@ -64,6 +68,37 @@ async function Dashboard({ params, searchParams }: PageProps<"/business/[provide
           ) : null}
           {workspace.myRole ? <p className="mt-2 text-sm text-muted">Your role: {roleLabel(workspace.myRole)}</p> : null}
         </Card>
+
+        {workspace.status === "Active" ? (
+          <Card>
+            <h2 className="text-base font-semibold">How you are doing</h2>
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+              <div className="rounded-lg border border-border px-3 py-2">
+                <dt className="text-muted">Jobs today</dt>
+                <dd className="text-xl font-semibold">{summary.jobsToday}</dd>
+                <dd className="text-muted">{summary.nextJobUtc ? `Next job: ${formatWhen(summary.nextJobUtc, summary.timeZoneId)}` : "No upcoming job"}</dd>
+              </div>
+              <div className="rounded-lg border border-border px-3 py-2">
+                <dt className="text-muted">Earned this month</dt>
+                <dd className="text-xl font-semibold">{formatMoney(summary.earnedThisMonth, summary.currency)}</dd>
+                <dd className="text-muted">
+                  From {summary.completedThisMonth} completed {Number(summary.completedThisMonth) === 1 ? "job" : "jobs"}, after refunds and{" "}
+                  {formatMoney(summary.commissionThisMonth, summary.currency)} marketplace commission.
+                </dd>
+              </div>
+              <div className="rounded-lg border border-border px-3 py-2">
+                <dt className="text-muted">Last 30 days</dt>
+                <dd className="font-medium">
+                  {summary.pricesSaved} prices saved, {summary.booked} booked, {summary.completed} completed
+                </dd>
+                <dd className="text-muted">
+                  {share(summary.pricesSaved, summary.booked) ? `${share(summary.pricesSaved, summary.booked)} of saved prices were booked. ` : ""}
+                  {summary.cancelled} cancelled.
+                </dd>
+              </div>
+            </dl>
+          </Card>
+        ) : null}
 
         {onboarding ? (
           <Card>
@@ -123,6 +158,18 @@ async function Dashboard({ params, searchParams }: PageProps<"/business/[provide
             <div className="mt-3">
               <ButtonLink href={`/business/${providerId}/opportunities`} variant="secondary">
                 See requests
+              </ButtonLink>
+            </div>
+          </Card>
+        ) : null}
+
+        {dealsEnabled() ? (
+          <Card>
+            <h2 className="text-base font-semibold">Deals</h2>
+            <p className="mt-2 text-sm text-muted">Take a percentage off one of your services for a limited time. Customers see it with every price.</p>
+            <div className="mt-3">
+              <ButtonLink href={`/business/${providerId}/deals`} variant="secondary">
+                Manage deals
               </ButtonLink>
             </div>
           </Card>

@@ -36,7 +36,14 @@ public interface IDiscoveryManager
     Task<QuoteView> CreateQuoteAsync(Guid serviceId, string? location, IReadOnlyDictionary<string, JsonElement>? inputs,
         IReadOnlyCollection<string>? addOns, CancellationToken cancellationToken);
     Task<QuoteView> GetQuoteAsync(Guid quoteId, CancellationToken cancellationToken);
+    /// <summary>Deals in force at providers that serve the place, soonest to end first. Empty while deals are switched off.</summary>
+    Task<LocalDeals> ListDealsAsync(string? location, CancellationToken cancellationToken);
 }
+
+/// <summary>A deal with the provider that offers it.</summary>
+public sealed record LocalDeal(PublicDeal Deal, NearbyProvider Provider);
+
+public sealed record LocalDeals(PlaceRef Place, IReadOnlyList<LocalDeal> Deals);
 
 /// <summary>A quote with what is true about it right now.</summary>
 /// <param name="ProviderSlug">The provider's current storefront address; null when it is no longer public.</param>
@@ -44,8 +51,16 @@ public sealed record QuoteView(QuoteSnapshot Quote, string? ProviderSlug, bool I
 
 internal sealed class DiscoveryManager(
     IServiceOfferManager offers, ICatalogManager catalog, IProviderLocator locator, IProviderDirectory providers,
-    IPricingManager pricing, IQuoteManager quotes, IOptions<DiscoveryOptions> options, TimeProvider clock) : IDiscoveryManager
+    IPricingManager pricing, IQuoteManager quotes, IDealManager deals, IOptions<DiscoveryOptions> options, TimeProvider clock) : IDiscoveryManager
 {
+    public async Task<LocalDeals> ListDealsAsync(string? location, CancellationToken cancellationToken)
+    {
+        var place = await ResolvePlaceAsync(location, cancellationToken);
+        var serving = (await locator.ListServingAsync(place, 0, cancellationToken)).ToDictionary(p => p.Id);
+        var live = await deals.ListLiveAsync([.. serving.Keys], cancellationToken);
+        return new LocalDeals(place, [.. live.Select(deal => new LocalDeal(deal, serving[deal.ProviderId]))]);
+    }
+
     private int NearbyExtraMeters => options.Value.NearbyExtraKm * 1000;
 
     public async Task<PlaceRef> ResolvePlaceAsync(string? location, CancellationToken cancellationToken)

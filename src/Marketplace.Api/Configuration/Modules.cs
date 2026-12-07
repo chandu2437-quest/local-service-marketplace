@@ -8,6 +8,7 @@ using Marketplace.Modules.Payments;
 using Marketplace.Modules.Pricing;
 using Marketplace.Modules.Providers;
 using Marketplace.Modules.Requests;
+using Marketplace.Modules.Reviews;
 using Marketplace.SharedKernel;
 
 namespace Marketplace.Api.Configuration;
@@ -27,5 +28,6 @@ public static class Modules
         new RequestsModule(),
         new NotificationsModule(),
         new OperationsModule(),
+        new ReviewsModule(),
     ];
 }

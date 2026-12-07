@@ -100,6 +100,17 @@ public static class BookingRules
         _ => BookingAttention.None,
     };
 
+    /// <summary>
+    /// What a finished job brings in: the marketplace's commission and the provider's share
+    /// of what the customer paid and was not refunded. Commission is rounded to the cent.
+    /// </summary>
+    public static (long Commission, long ProviderShare) Earnings(long total, long refunded, int commissionBasisPoints)
+    {
+        var kept = Math.Max(0, total - refunded);
+        var commission = (long)Math.Round(kept * commissionBasisPoints / 10_000m, MidpointRounding.AwayFromZero);
+        return (commission, kept - commission);
+    }
+
     /// <summary>The hexadecimal tail of a booking id a search text stands for ("BK-1A2B3C4D"); null when it is not a reference.</summary>
     public static string? ReferenceTail(string? search)
     {
@@ -155,3 +166,18 @@ public sealed record ServiceAvailability(
 public sealed record ProviderCalendar(int TravelBufferMinutes, IReadOnlyList<WorkingWindow> Windows, IReadOnlyList<TimeOff> TimeOff);
 
 public sealed record TimeOff(Guid Id, DateTimeOffset StartUtc, DateTimeOffset EndUtc, string? Reason);
+
+/// <summary>How a provider is doing, for its dashboard. Amounts are minor units.</summary>
+/// <param name="EarnedThisMonth">The provider's share of jobs completed this month: paid, less refunds and commission. Not a payout.</param>
+/// <param name="PricesSaved">Prices customers saved for this provider's services in the last 30 days.</param>
+public sealed record ProviderSummary(
+    Guid ProviderId, string TimeZoneId, string Currency, int JobsToday, DateTimeOffset? NextJobUtc,
+    int CompletedThisMonth, long EarnedThisMonth, long CommissionThisMonth,
+    int PricesSaved, int Booked, int Completed, int Cancelled);
+
+/// <summary>One calendar month (UTC) of the marketplace's money and jobs.</summary>
+/// <param name="Charged">Taken from customers that month, by the ledger.</param>
+/// <param name="Commission">The marketplace's commission on jobs completed that month.</param>
+public sealed record RevenueMonth(DateOnly Month, long Charged, long Refunded, int CompletedJobs, long Commission, long ProviderShare, int CancelledBookings);
+
+public sealed record RevenueReport(string Currency, IReadOnlyList<RevenueMonth> Months, int CompletedJobsEver);

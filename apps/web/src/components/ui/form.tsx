@@ -84,7 +84,16 @@ export function SelectField({
   return (
     <Field label={label} errors={errors} hint={hint} className={className}>
       {({ id, invalid, describedBy }) => (
-        <select id={id} aria-invalid={invalid || undefined} aria-describedby={describedBy} className={controlClass(invalid)} {...props}>
+        // After a submit React resets a form to its defaults, but a select keeps its first option
+        // unless it is created anew: the key makes a failed attempt show what was chosen.
+        <select
+          key={String(props.defaultValue ?? "")}
+          id={id}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          className={controlClass(invalid)}
+          {...props}
+        >
           {placeholder ? <option value="">{placeholder}</option> : null}
           {options.map((option) => (
             <option key={option.value} value={option.value}>

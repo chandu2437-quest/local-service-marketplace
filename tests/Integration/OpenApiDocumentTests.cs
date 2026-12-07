@@ -54,4 +54,20 @@ public sealed class OpenApiDocumentTests(MarketplaceApi api)
             directory = directory.Parent;
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
+
+    /// <summary>
+    /// The contract names every shape by its type name alone, so two modules using the same
+    /// name for different shapes would silently become one. Every contract type name is unique.
+    /// </summary>
+    [Fact]
+    public void Contract_types_have_unique_names_across_modules()
+    {
+        var contracts = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(assembly => assembly.GetName().Name?.StartsWith("Marketplace.Modules.", StringComparison.Ordinal) == true)
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type.IsPublic && type.Namespace?.EndsWith(".Contracts", StringComparison.Ordinal) == true);
+        var clashes = contracts.GroupBy(type => type.Name).Where(group => group.Count() > 1)
+            .Select(group => $"{group.Key}: {string.Join(", ", group.Select(type => type.Namespace))}");
+        Assert.Empty(clashes);
+    }
 }

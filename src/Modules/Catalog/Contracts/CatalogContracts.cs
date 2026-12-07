@@ -50,3 +50,16 @@ public sealed record PublicServiceResponse(
 
 /// <summary>A published service with the storefront it belongs to.</summary>
 public sealed record PublicServiceDetailsResponse(PublicServiceResponse Service, string ProviderSlug, string ProviderName);
+
+/// <param name="PercentOff">Whole percent, 5 to 70.</param>
+/// <param name="StartsAtUtc">Omit to start now.</param>
+public sealed record CreateDealRequest(Guid? ServiceId, string? Title, int PercentOff, DateTimeOffset? StartsAtUtc, DateTimeOffset? EndsAtUtc);
+
+public sealed record DealResponse(
+    Guid Id, Guid ProviderId, Guid ServiceId, string ServiceName, string Title, int PercentOff,
+    DateTimeOffset StartsAtUtc, DateTimeOffset EndsAtUtc, DealState State);
+
+/// <summary>A deal in force. Amounts are integer minor units.</summary>
+/// <param name="FromAmount">The service's lowest price with the deal applied.</param>
+public sealed record PublicDealResponse(
+    Guid Id, Guid ServiceId, string ServiceName, string CategorySlug, string Title, int PercentOff, DateTimeOffset EndsAtUtc, long? FromAmount, string Currency);

@@ -34,6 +34,16 @@ internal static class DiscoveryEndpoints
             .WithName("SearchText").WithSummary("Finds services by name or synonym and providers by name.")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        group.MapGet("/deals", async Task<Ok<LocalDealsResponse>> (string? location, IDiscoveryManager manager, CancellationToken ct) =>
+            {
+                var result = await manager.ListDealsAsync(location, ct);
+                return TypedResults.Ok(new LocalDealsResponse(ToResponse(result.Place), [.. result.Deals.Select(d => new LocalDealResponse(
+                    d.Deal.Id, d.Deal.ServiceId, d.Deal.ServiceName, d.Deal.CategorySlug, d.Deal.Title, d.Deal.PercentOff, d.Deal.EndsAtUtc, d.Deal.FromAmount,
+                    d.Deal.Currency, d.Provider.Slug, d.Provider.DisplayName, d.Provider.IsVerified, d.Provider.City, d.Provider.Region))]));
+            })
+            .WithName("ListLocalDeals").WithSummary("Deals in force at providers serving a place, soonest to end first. Empty while deals are switched off.")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
         group.MapGet("/services/search", async Task<Ok<ServiceSearchResponse>> (
                 string? category, string? location, string? scope, string? providerType, long? maxTotal, SearchSort? sort,
                 bool? nearby, string? cursor, int? limit, IDiscoveryManager manager, CancellationToken ct) =>

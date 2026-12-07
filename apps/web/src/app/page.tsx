@@ -11,6 +11,7 @@ import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { listCategories } from "@/managers/catalog-manager";
+import { dealsEnabled } from "@/managers/growth-manager";
 import { requestsEnabled } from "@/managers/request-manager";
 
 const heroIcons: { name: IconName; tone: Tone }[] = [
@@ -84,6 +85,25 @@ export default function HomePage() {
           </Suspense>
         </div>
       </section>
+
+      {dealsEnabled() ? (
+        <section aria-labelledby="deals-heading" className="mx-auto w-full max-w-5xl px-4 pb-6">
+          <Card className="flex flex-col gap-4 bg-linear-to-r from-accent-amber-surface/60 via-background to-accent-rose-surface/60 md:flex-row md:items-center md:justify-between md:p-6">
+            <div className="flex items-center gap-4">
+              <IconTile name="sparkles" tone="amber" size="lg" motion="hover" />
+              <div>
+                <h2 id="deals-heading" className="text-lg font-semibold">
+                  Deals near you
+                </h2>
+                <p className="mt-1 text-sm text-muted">Limited-time prices from local providers. The discount shows as a line in the price.</p>
+              </div>
+            </div>
+            <ButtonLink href="/deals" variant="secondary" className="self-start md:self-auto">
+              See deals
+            </ButtonLink>
+          </Card>
+        </section>
+      ) : null}
 
       {requestsEnabled() ? (
         <section aria-labelledby="request-heading" className="mx-auto w-full max-w-5xl px-4 pb-6">

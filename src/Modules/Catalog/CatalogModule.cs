@@ -7,7 +7,9 @@ using Marketplace.SharedKernel.ModuleContracts;
 using Marketplace.SharedKernel.Seeding;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Marketplace.SharedKernel.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Marketplace.Modules.Catalog;
 
@@ -22,6 +24,8 @@ public sealed class CatalogModule : IModule
         services.AddScoped<ICatalogManager, CatalogManager>();
         services.AddScoped<IServiceStore, ServiceStore>();
         services.AddScoped<IServiceManager, ServiceManager>();
+        services.AddScoped<IDealStore, DealStore>();
+        services.AddScoped<IDealManager, DealManager>();
         services.AddScoped<IServiceOfferManager, ServiceOfferManager>();
         services.AddScoped<IServiceCatalog, ServiceCatalog>();
         services.AddScoped<ISeedContributor, CatalogSeeder>();
@@ -34,5 +38,6 @@ public sealed class CatalogModule : IModule
     {
         CatalogEndpoints.Map(endpoints);
         CatalogEndpoints.MapServices(endpoints);
+        if (endpoints.ServiceProvider.GetRequiredService<IOptions<FeatureFlagsOptions>>().Value.LocalDeals) DealEndpoints.Map(endpoints);
     }
 }

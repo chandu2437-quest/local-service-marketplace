@@ -9,6 +9,10 @@ import { Price, StartingPrice } from "@/components/ui/price";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { formatDayIn } from "@/business-objects/growth";
+import { staffTimeZone } from "@/business-objects/operations";
+import { ReviewList } from "@/components/growth/reviews";
+import { getProviderReviews, listStorefrontDeals } from "@/managers/growth-manager";
 import { getPublicProvider, listPublicServices } from "@/managers/provider-manager";
 
 export async function generateMetadata({ params }: PageProps<"/provider/[slug]">): Promise<Metadata> {
@@ -33,7 +37,11 @@ async function Storefront({ params }: PageProps<"/provider/[slug]">) {
   if (!provider) notFound();
   // An old address still finds the provider; send visitors to the current one.
   if (provider.slug !== slug) redirect(`/provider/${provider.slug}`);
-  const services = await listPublicServices(provider.slug);
+  const [services, deals, reviews] = await Promise.all([
+    listPublicServices(provider.slug),
+    listStorefrontDeals(provider.slug),
+    getProviderReviews(provider.slug),
+  ]);
 
   return (
     <Page title={provider.displayName}>
@@ -50,6 +58,36 @@ async function Storefront({ params }: PageProps<"/provider/[slug]">) {
           ) : null}
           {provider.about ? <p className="max-w-2xl whitespace-pre-line">{provider.about}</p> : null}
         </section>
+
+        {deals.length > 0 ? (
+          <section aria-labelledby="deals-heading">
+            <h2 id="deals-heading" className="text-xl font-semibold">
+              Deals
+            </h2>
+            <ul className="mt-4 grid gap-3 md:grid-cols-2">
+              {deals.map((deal) => (
+                <li key={deal.id} className="rounded-xl border border-attention/30 bg-attention-surface p-4">
+                  <h3 className="text-base font-semibold">
+                    {deal.title}: {deal.percentOff}% off {deal.serviceName}
+                  </h3>
+                  <p className="mt-1 text-sm">
+                    {deal.fromAmount !== null ? (
+                      <>
+                        From <Price amount={deal.fromAmount} currency={deal.currency} /> with the deal.{" "}
+                      </>
+                    ) : null}
+                    Ends {formatDayIn(deal.endsAtUtc, staffTimeZone)}.
+                  </p>
+                  <div className="mt-3">
+                    <ButtonLink href={`/quote?service=${deal.serviceId}`} variant="secondary" aria-label={`Get a price for ${deal.serviceName} with the deal`}>
+                      Get a price
+                    </ButtonLink>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section aria-labelledby="menu-heading">
           <h2 id="menu-heading" className="text-xl font-semibold">
@@ -100,6 +138,15 @@ async function Storefront({ params }: PageProps<"/provider/[slug]">) {
                 ))}
               </ul>
             )}
+          </div>
+        </section>
+
+        <section aria-labelledby="reviews-heading">
+          <h2 id="reviews-heading" className="text-xl font-semibold">
+            Reviews
+          </h2>
+          <div className="mt-4">
+            <ReviewList reviews={reviews} />
           </div>
         </section>
       </div>

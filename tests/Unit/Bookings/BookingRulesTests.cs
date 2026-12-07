@@ -225,4 +225,14 @@ public sealed class AddressProtectorTests
     [InlineData(null, null)]
     public void A_search_text_is_read_as_a_booking_reference(string? search, string? tail) =>
         Assert.Equal(tail, BookingRules.ReferenceTail(search));
+
+    [Theory]
+    [InlineData(10000, 0, 800, 800, 9200)]
+    [InlineData(10000, 2500, 800, 600, 6900)]
+    [InlineData(10000, 10000, 800, 0, 0)]
+    [InlineData(10000, 12000, 800, 0, 0)]
+    [InlineData(9995, 0, 800, 800, 9195)] // 799.6 rounds to 800
+    [InlineData(10000, 0, 0, 0, 10000)]
+    public void A_finished_job_is_split_into_commission_and_the_providers_share(long total, long refunded, int basisPoints, long commission, long share) =>
+        Assert.Equal((commission, share), BookingRules.Earnings(total, refunded, basisPoints));
 }

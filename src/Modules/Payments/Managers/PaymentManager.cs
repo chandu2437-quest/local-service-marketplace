@@ -23,6 +23,8 @@ public interface IPaymentManager
     Task<PaymentPage> GetPaymentPageAsync(Guid bookingId, CancellationToken cancellationToken);
     /// <summary>Returns everything paid for a booking and saves the unit of work. Returns the amount refunded (0 when nothing was paid).</summary>
     Task<long> RefundInFullAsync(Guid bookingId, CancellationToken cancellationToken);
+    /// <summary>What the ledger says was charged and refunded in each calendar month (UTC) since a time. The caller decides who may know.</summary>
+    Task<IReadOnlyList<LedgerMonth>> SumLedgerByMonthAsync(DateTimeOffset sinceUtc, CancellationToken cancellationToken);
 }
 
 public enum WebhookOutcome { Applied, Duplicate, Ignored }
@@ -64,6 +66,13 @@ internal sealed class PaymentManager(
 
     public async Task<IReadOnlyDictionary<Guid, PaymentInfo>> GetForBookingsAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken cancellationToken) =>
         (await store.ListByBookingsAsync(bookingIds, cancellationToken)).ToDictionary(p => p.BookingId, ToInfo);
+
+    public async Task<IReadOnlyList<LedgerMonth>> SumLedgerByMonthAsync(DateTimeOffset sinceUtc, CancellationToken cancellationToken) =>
+        [.. (await store.ListLedgerSinceAsync(sinceUtc, cancellationToken))
+            .GroupBy(e => new DateOnly(e.OccurredAtUtc.UtcDateTime.Year, e.OccurredAtUtc.UtcDateTime.Month, 1))
+            .Select(month => new LedgerMonth(month.Key,
+                month.Where(e => e.Type == LedgerEntryType.Charge).Sum(e => e.Amount),
+                -month.Where(e => e.Type == LedgerEntryType.Refund).Sum(e => e.Amount)))];
 
     public async Task<PaymentPage> GetPaymentPageAsync(Guid bookingId, CancellationToken cancellationToken)
     {

@@ -164,6 +164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/providers/{slug}/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deals in force at an active provider. */
+        get: operations["ListProviderDeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/payments": {
         parameters: {
             query?: never;
@@ -232,6 +249,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/reports/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Money and jobs by calendar month (UTC), newest first: 6 months unless 'months' says otherwise (up to 24). */
+        get: operations["AdminGetRevenueReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/provider/organizations/{providerId}/offers/{offerId}/withdraw": {
         parameters: {
             query?: never;
@@ -258,6 +292,23 @@ export interface paths {
         };
         /** Requests of every consumer, newest first, with their offers. Read-only. */
         get: operations["AdminListRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/providers/{slug}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published reviews of an active provider, newest first, with the average rating. Every review is from a completed booking. */
+        get: operations["ListProviderReviews"];
         put?: never;
         post?: never;
         delete?: never;
@@ -810,6 +861,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/provider/organizations/{providerId}/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDeals"];
+        put?: never;
+        /** A percentage off one published, priced service for a limited time. One deal per service at a time (409 deal.service_has_deal). */
+        post: operations["CreateDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/provider/deals/{dealId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends a deal now. Prices already saved as quotes keep it until they expire. */
+        post: operations["EndDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/locations": {
         parameters: {
             query?: never;
@@ -836,6 +921,23 @@ export interface paths {
         };
         /** Finds services by name or synonym and providers by name. */
         get: operations["SearchText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deals in force at providers serving a place, soonest to end first. Empty while deals are switched off. */
+        get: operations["ListLocalDeals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1258,6 +1360,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/provider/organizations/{providerId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today's jobs, this month's earnings and the last 30 days, for the provider's dashboard. */
+        get: operations["GetProviderSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/bookings": {
         parameters: {
             query?: never;
@@ -1673,6 +1792,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The customer of a completed booking reviews it, once. 409 review.not_reviewable or review.already_reviewed otherwise. */
+        post: operations["CreateReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the signed-in customer can review their booking, and their review once written. */
+        get: operations["GetBookingReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminListReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reviews/{reviewId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes a review down. It is kept, with the reason, and can be restored. */
+        post: operations["AdminHideReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reviews/{reviewId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminRestoreReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1747,6 +1949,12 @@ export interface components {
             paymentStatus: null | components["schemas"]["PaymentStatus"];
             /** Format: int64 */
             refundedAmount: number | string;
+        };
+        BookingReviewResponse: {
+            canReview: boolean;
+            whyNot: null | string;
+            review: null | components["schemas"]["ReviewResponse"];
+            status: null | components["schemas"]["ReviewStatus"];
         };
         /** @enum {unknown} */
         BookingStatus: "PaymentPending" | "Confirmed" | "InProgress" | "Completed" | "Expired" | "Cancelled";
@@ -1870,6 +2078,17 @@ export interface components {
             /** Format: int32 */
             sortOrder: number | string;
         };
+        CreateDealRequest: {
+            /** Format: uuid */
+            serviceId: null | string;
+            title: null | string;
+            /** Format: int32 */
+            percentOff: number | string;
+            /** Format: date-time */
+            startsAtUtc: null | string;
+            /** Format: date-time */
+            endsAtUtc: null | string;
+        };
         CreateHoldRequest: {
             /** Format: uuid */
             quoteId: string;
@@ -1900,6 +2119,13 @@ export interface components {
             /** Format: int64 */
             budgetMax: null | number | string;
         };
+        CreateReviewRequest: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: int32 */
+            rating: number | string;
+            text: null | string;
+        };
         /** @enum {unknown} */
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
         DeadLetterResponse: {
@@ -1914,6 +2140,25 @@ export interface components {
             attempts: number | string;
             lastError: null | string;
         };
+        DealResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            providerId: string;
+            /** Format: uuid */
+            serviceId: string;
+            serviceName: string;
+            title: string;
+            /** Format: int32 */
+            percentOff: number | string;
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            state: components["schemas"]["DealState"];
+        };
+        /** @enum {unknown} */
+        DealState: "Scheduled" | "Live" | "Ended";
         DemoAccountResponse: {
             email: string;
             displayName: string;
@@ -1979,6 +2224,31 @@ export interface components {
             /** Format: date-time */
             occurredAtUtc: string;
         };
+        LocalDealResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            serviceId: string;
+            serviceName: string;
+            categorySlug: string;
+            title: string;
+            /** Format: int32 */
+            percentOff: number | string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            /** Format: int64 */
+            fromAmount: null | number | string;
+            currency: string;
+            providerSlug: string;
+            providerName: string;
+            providerIsVerified: boolean;
+            city: string;
+            region: string;
+        };
+        LocalDealsResponse: {
+            place: components["schemas"]["PlaceResponse"];
+            deals: components["schemas"]["LocalDealResponse"][];
+        };
         MembershipResponse: {
             /** Format: uuid */
             providerId: string;
@@ -2002,6 +2272,9 @@ export interface components {
             method: null | string;
             /** Format: int32 */
             recoveryCodesLeft: number | string;
+        };
+        ModerateReviewRequest: {
+            reason: null | string;
         };
         OfferableServiceResponse: {
             /** Format: uuid */
@@ -2235,6 +2508,30 @@ export interface components {
             windows: components["schemas"]["WorkingWindowDto"][];
             timeOff: components["schemas"]["TimeOffResponse"][];
         };
+        ProviderDashboardResponse: {
+            /** Format: uuid */
+            providerId: string;
+            timeZoneId: string;
+            currency: string;
+            /** Format: int32 */
+            jobsToday: number | string;
+            /** Format: date-time */
+            nextJobUtc: null | string;
+            /** Format: int32 */
+            completedThisMonth: number | string;
+            /** Format: int64 */
+            earnedThisMonth: number | string;
+            /** Format: int64 */
+            commissionThisMonth: number | string;
+            /** Format: int32 */
+            pricesSaved: number | string;
+            /** Format: int32 */
+            booked: number | string;
+            /** Format: int32 */
+            completed: number | string;
+            /** Format: int32 */
+            cancelled: number | string;
+        };
         ProviderMatchResponse: {
             slug: string;
             displayName: string;
@@ -2272,6 +2569,13 @@ export interface components {
             typeName: string;
             isVerified: boolean;
             serviceAreas: components["schemas"]["ServiceAreaResponse"][];
+        };
+        ProviderReviewsResponse: {
+            /** Format: double */
+            average: null | number | string;
+            /** Format: int32 */
+            count: number | string;
+            reviews: components["schemas"]["ReviewResponse"][];
         };
         /** @enum {unknown} */
         ProviderRole: "Staff" | "Owner";
@@ -2311,6 +2615,22 @@ export interface components {
             label: string;
             /** Format: int64 */
             amount: number | string;
+        };
+        PublicDealResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            serviceId: string;
+            serviceName: string;
+            categorySlug: string;
+            title: string;
+            /** Format: int32 */
+            percentOff: number | string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            /** Format: int64 */
+            fromAmount: null | number | string;
+            currency: string;
         };
         PublicServiceDetailsResponse: {
             service: components["schemas"]["PublicServiceResponse"];
@@ -2499,12 +2819,47 @@ export interface components {
             outcome: components["schemas"]["CaseOutcome"];
             resolution: null | string;
         };
+        RevenueMonthResponse: {
+            /** Format: date */
+            month: string;
+            /** Format: int64 */
+            charged: number | string;
+            /** Format: int64 */
+            refunded: number | string;
+            /** Format: int32 */
+            completedJobs: number | string;
+            /** Format: int64 */
+            commission: number | string;
+            /** Format: int64 */
+            providerShare: number | string;
+            /** Format: int32 */
+            cancelledBookings: number | string;
+        };
+        RevenueReportResponse: {
+            currency: string;
+            months: components["schemas"]["RevenueMonthResponse"][];
+            /** Format: int32 */
+            completedJobsEver: number | string;
+        };
         /** @enum {unknown} */
         ReviewDecision: "Approve" | "Reject";
         ReviewProviderRequest: {
             decision: components["schemas"]["ReviewDecision"];
             reason: null | string;
         };
+        ReviewResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            rating: number | string;
+            text: null | string;
+            authorName: string;
+            serviceName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        /** @enum {unknown} */
+        ReviewStatus: "Published" | "Hidden" | null;
         SandboxEmailResponse: {
             to: string;
             subject: string;
@@ -2683,6 +3038,24 @@ export interface components {
         StaffCaseMessageRequest: {
             body: null | string;
             internal: boolean;
+        };
+        StaffReviewResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bookingId: string;
+            bookingReference: string;
+            /** Format: uuid */
+            providerId: string;
+            providerName: string;
+            /** Format: int32 */
+            rating: number | string;
+            text: null | string;
+            authorName: string;
+            status: components["schemas"]["ReviewStatus"];
+            hiddenReason: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
         };
         SubmitOfferRequest: {
             /** Format: uuid */
@@ -3022,6 +3395,37 @@ export interface operations {
             };
         };
     };
+    ListProviderDeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDealResponse"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     PaymentWebhook: {
         parameters: {
             query?: never;
@@ -3170,6 +3574,28 @@ export interface operations {
             };
         };
     };
+    AdminGetRevenueReport: {
+        parameters: {
+            query?: {
+                months?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevenueReportResponse"];
+                };
+            };
+        };
+    };
     WithdrawOffer: {
         parameters: {
             query?: never;
@@ -3243,6 +3669,39 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListProviderReviews: {
+        parameters: {
+            query?: {
+                limit?: number | string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderReviewsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4707,6 +5166,130 @@ export interface operations {
             };
         };
     };
+    ListDeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDealRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EndDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ResolveLocation: {
         parameters: {
             query?: {
@@ -4756,6 +5339,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TextSearchResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListLocalDeals: {
+        parameters: {
+            query?: {
+                location?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalDealsResponse"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -5813,6 +6427,46 @@ export interface operations {
             };
         };
     };
+    GetProviderSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDashboardResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     AdminListBookings: {
         parameters: {
             query?: {
@@ -6839,6 +7493,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureFlagResponse"][];
+                };
+            };
+        };
+    };
+    CreateReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBookingReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AdminListReviews: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ReviewStatus"];
+                limit?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReviewResponse"][];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AdminHideReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerateReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AdminRestoreReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerateReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

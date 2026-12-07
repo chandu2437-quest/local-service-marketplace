@@ -12,6 +12,7 @@
     <ProjectReference Include="..\Modules\Requests\Marketplace.Modules.Requests.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Marketplace.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\Operations\Marketplace.Modules.Operations.csproj" />
+    <ProjectReference Include="..\Modules\Reviews\Marketplace.Modules.Reviews.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Marketplace.UnitTests" />

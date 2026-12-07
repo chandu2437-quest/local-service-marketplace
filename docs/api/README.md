@@ -49,6 +49,13 @@
 | Admin | `GET /v1/admin/users`, `/admin/providers` (filter `status=PendingReview` for the verification queue), `/admin/providers/{providerId}` | Admin, Support |
 | Admin | `POST /v1/admin/providers/{providerId}/review`, `/suspend`, `/reinstate` (reason required, audited) | Admin |
 | Admin | `PUT /v1/admin/users/{userId}/platform-role`; `POST /v1/admin/categories`, `/admin/categories/{id}/schemas` | Admin |
+| Reviews | `GET /v1/providers/{slug}/reviews` | Public; published reviews of active providers |
+| Reviews | `POST /v1/reviews`; `GET /v1/reviews/bookings/{bookingId}` | The consumer of the booking (completed jobs only, once) |
+| Deals | `GET /v1/providers/{slug}/deals`, `/v1/deals?location=` | Public; only while deals are switched on |
+| Deals | `GET, POST /v1/provider/organizations/{providerId}/deals`; `POST /v1/provider/deals/{dealId}/end` | Member to view, Owner to change |
+| Figures | `GET /v1/provider/organizations/{providerId}/summary` | Member |
+| Operations | `GET /v1/admin/reviews`, `/admin/reports/revenue` | Admin, Support |
+| Operations | `POST /v1/admin/reviews/{reviewId}/hide`, `/restore` (reason required, audited) | Admin |
 | Support cases | `POST, GET /v1/cases`; `GET /v1/cases/{caseId}`; `POST /v1/cases/{caseId}/messages` | Signed in; a case is visible to the person who opened it and to staff |
 | Operations | `GET /v1/admin/bookings`, `/admin/bookings/{bookingId}`, `/admin/bookings/{bookingId}/payment`; `GET /v1/admin/cases`, `/admin/cases/{caseId}`; `POST /admin/cases/{caseId}/take`, `/messages`, `/resolve`; `GET /v1/admin/refunds`, `/admin/reconciliation`, `/admin/requests`, `/admin/audit`, `/admin/outbox/dead-letters`, `/admin/feature-flags` | Admin, Support |
 | Operations | `POST /v1/admin/bookings/{bookingId}/refunds`, `/complete`; `POST /v1/admin/refunds/{refundId}/approve` (not by the admin who asked), `/reject`; `POST /v1/admin/reconciliation/runs`; `POST /v1/admin/outbox/dead-letters/{eventId}/retry` | Admin (reason required where money or a booking changes; audited) |

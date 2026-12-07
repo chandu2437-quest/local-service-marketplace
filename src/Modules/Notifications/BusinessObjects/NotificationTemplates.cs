@@ -24,7 +24,7 @@ public static class NotificationTemplates
 
     public static bool Covers(string type) => type is
         "request.matched" or "offer.submitted" or "offer.accepted" or "offer.closed" or "booking.confirmed" or "booking.cancelled"
-        or "case.opened" or "case.replied" or "case.resolved" or "payment.refunded";
+        or "booking.completed" or "case.opened" or "case.replied" or "case.resolved" or "payment.refunded";
 
     public static IReadOnlyList<NotificationDraft> For(OutboxEvent e, string? siteUrl)
     {
@@ -85,6 +85,15 @@ public static class NotificationTemplates
                             : $"The booking {reference} for {service} was cancelled.\n\n{when}\n\nThat time is free again.")
                         + Link("Your calendar:", $"/business/{providerId}/calendar")),
                 ];
+
+            case "booking.completed" when e.Guid("bookingId") is { } doneBookingId && e.Guid("consumerUserId") is { } doneConsumer
+                                           && reference is not null && e.Text("serviceName") is { } doneService && e.Text("providerName") is { } doneProvider:
+                return [new NotificationDraft("booking.completed.consumer", Audience.User(doneConsumer),
+                    $"How was {doneService} with {doneProvider}?",
+                    $"Your booking {reference} is completed. A short review helps other customers choose and helps {doneProvider} improve."
+                    + " Only customers who booked can review."
+                    + Link("Rate it and write a review:", $"/bookings/{doneBookingId}")
+                    + "\n\nIf something went wrong, you can report a problem from the same page.")];
 
             // Cases: the email says that something happened and where to read it, never what was written.
             case "case.opened" or "case.replied" or "case.resolved"

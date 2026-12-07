@@ -41,7 +41,7 @@ public sealed record AgreedPrice(
     string PostalCode, string City, string Region, DateTimeOffset ValidUntilUtc);
 
 internal sealed class ServiceOfferManager(
-    IServiceStore services, ICatalogStore catalog, IPricingManager pricing, IQuoteManager quotes, IProviderDirectory providers) : IServiceOfferManager
+    IServiceStore services, ICatalogStore catalog, IPricingManager pricing, IQuoteManager quotes, IProviderDirectory providers, IDealManager deals) : IServiceOfferManager
 {
     public async Task<QuoteSnapshot> QuoteAgreedPriceAsync(AgreedPrice agreed, CancellationToken cancellationToken)
     {
@@ -71,7 +71,7 @@ internal sealed class ServiceOfferManager(
     {
         var category = await OpenCategoryAsync(categorySlug, cancellationToken);
         var records = await services.ListPublishedInCategoryAsync(category.Category.Id, providerIds, cancellationToken);
-        return Price(category, inputs, records);
+        return await PriceAsync(category, inputs, records, cancellationToken);
     }
 
     public async Task<ScopedOffers> PriceServicesAsync(IReadOnlyCollection<Guid> serviceIds, IReadOnlyDictionary<string, JsonElement>? inputs,
@@ -85,7 +85,7 @@ internal sealed class ServiceOfferManager(
         var category = await OpenCategoryAsync(records[0].CategorySlug, cancellationToken);
         // Keep the order the caller asked for.
         var order = serviceIds.Distinct().ToList();
-        return Price(category, inputs, [.. records.OrderBy(r => order.IndexOf(r.Service.Id))]);
+        return await PriceAsync(category, inputs, [.. records.OrderBy(r => order.IndexOf(r.Service.Id))], cancellationToken);
     }
 
     public async Task<ScopedOffers> PriceServiceAsync(Guid serviceId, IReadOnlyDictionary<string, JsonElement>? inputs,
@@ -105,7 +105,8 @@ internal sealed class ServiceOfferManager(
 
         var scope = new OfferScope(record.Service.CategoryId, record.CategorySlug, record.CategoryName, record.SchemaVersion,
             OfferRules.Describe(schema, values)) { Values = OfferRules.ToValues(values) };
-        return new ScopedOffers(scope, [ToOffer(record, schema, rules, values, selected, scopeMatches: true)]);
+        var discount = (await deals.DiscountsAsync([record.Service.Id], cancellationToken)).GetValueOrDefault(record.Service.Id);
+        return new ScopedOffers(scope, [ToOffer(record, schema, rules, values, selected, scopeMatches: true, discount)]);
     }
 
     // ---- helpers ---------------------------------------------------------------------------
@@ -119,7 +120,8 @@ internal sealed class ServiceOfferManager(
         return category;
     }
 
-    private ScopedOffers Price(CategoryDetails category, IReadOnlyDictionary<string, JsonElement>? inputs, IReadOnlyList<ServiceRecord> records)
+    private async Task<ScopedOffers> PriceAsync(CategoryDetails category, IReadOnlyDictionary<string, JsonElement>? inputs, IReadOnlyList<ServiceRecord> records,
+        CancellationToken cancellationToken)
     {
         var current = category.CurrentSchema!;
         var errors = new ValidationErrors();
@@ -128,20 +130,22 @@ internal sealed class ServiceOfferManager(
 
         var scope = new OfferScope(category.Category.Id, category.Category.Slug, category.Category.Name, current.Version,
             OfferRules.Describe(current.InputSchema, values)) { Values = OfferRules.ToValues(values) };
+        // Deals in force are part of the price: the same scope gives the same total wherever it is shown.
+        var discounts = await deals.DiscountsAsync([.. records.Select(r => r.Service.Id)], cancellationToken);
         return new ScopedOffers(scope, [.. records.Where(r => r.CategoryStatus == CategoryStatus.Active).Select(record =>
             ToOffer(record, current.InputSchema, record.RulesJson is null ? null : PriceRules.FromJson(record.RulesJson), values, [],
                 // Only services written for the current questions answer exactly this scope.
-                scopeMatches: record.SchemaVersion == current.Version))]);
+                scopeMatches: record.SchemaVersion == current.Version, discounts.GetValueOrDefault(record.Service.Id)))]);
     }
 
     private ServiceOffer ToOffer(ServiceRecord record, InputSchemaDefinition schema, PriceRules? rules,
-        IReadOnlyDictionary<string, ScopeValue> values, IReadOnlyList<string> selectedAddOns, bool scopeMatches)
+        IReadOnlyDictionary<string, ScopeValue> values, IReadOnlyList<string> selectedAddOns, bool scopeMatches, PriceDiscount? discount)
     {
         var mode = record.RequiresQuote || rules is null ? OfferPricing.QuoteRequired
             : scopeMatches ? OfferPricing.Priced : OfferPricing.ScopeDiffers;
         var labels = (schema.Fields ?? []).ToDictionary(f => f.Key!, f => f.Label!);
         var price = mode == OfferPricing.Priced
-            ? pricing.Calculate(rules!, values, selectedAddOns, key => labels.GetValueOrDefault(key, key))
+            ? pricing.Calculate(rules!, values, selectedAddOns, key => labels.GetValueOrDefault(key, key), discount)
             : null;
         return new ServiceOffer(record.Service.Id, record.Service.ProviderId, record.Service.Name, record.Service.Description,
             record.Service.DurationMinutes, mode, price, mode == OfferPricing.Priced ? record.PriceVersionId : null,

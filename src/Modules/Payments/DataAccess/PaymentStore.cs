@@ -13,6 +13,8 @@ public interface IPaymentStore
     Task<IReadOnlyList<Payment>> ListByBookingsAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken cancellationToken);
     Task<bool> EventSeenAsync(string eventId, CancellationToken cancellationToken);
     Task<IReadOnlyList<LedgerEntry>> ListLedgerAsync(Guid bookingId, CancellationToken cancellationToken);
+    /// <summary>Ledger lines since a time, as (when, type, amount, currency).</summary>
+    Task<IReadOnlyList<LedgerEntry>> ListLedgerSinceAsync(DateTimeOffset sinceUtc, CancellationToken cancellationToken);
     Task<PayoutAccount?> FindPayoutAccountAsync(Guid providerId, CancellationToken cancellationToken);
     /// <summary>Whether the named processor can pay this provider. An account with another processor does not count.</summary>
     Task<bool> PayoutReadyAsync(Guid providerId, string processor, CancellationToken cancellationToken);
@@ -51,6 +53,9 @@ internal sealed class PaymentStore(IMarketplaceDb db) : IPaymentStore
 
     public async Task<IReadOnlyList<LedgerEntry>> ListLedgerAsync(Guid bookingId, CancellationToken cancellationToken) =>
         await db.Set<LedgerEntry>().AsNoTracking().Where(e => e.BookingId == bookingId).OrderBy(e => e.OccurredAtUtc).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<LedgerEntry>> ListLedgerSinceAsync(DateTimeOffset sinceUtc, CancellationToken cancellationToken) =>
+        await db.Set<LedgerEntry>().AsNoTracking().Where(e => e.OccurredAtUtc >= sinceUtc).ToListAsync(cancellationToken);
 
     public Task<PayoutAccount?> FindPayoutAccountAsync(Guid providerId, CancellationToken cancellationToken) =>
         db.Set<PayoutAccount>().FirstOrDefaultAsync(a => a.ProviderId == providerId, cancellationToken);
