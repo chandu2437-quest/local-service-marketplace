@@ -228,9 +228,38 @@ Open: messages between consumer and provider, photos, email opt-out and SMS, a s
 of requests, more than one application instance (ADR 0011); the request settings are
 defaults for the founder to review.
 
-## Sprint 6: Operations — next
+## Sprint 6: Operations — in progress
 
-Before starting, re-run the checks in the README ("Check everything").
+Blueprint acceptance: *admin, refunds, reviews, deals, analytics; audit and reconciliation.*
+
+Before starting, Sprint 5's acceptance was re-verified: all checks passed on `main`
+(CI run for pull request #3) and the unit and integration tests were re-run locally.
+
+### Part 1: cases, refunds, reconciliation, audit log, admin console — complete
+
+| Acceptance | Evidence |
+|---|---|
+| Admin can resolve a case | `OperationsTests.A_reported_problem_is_taken_answered_refunded_and_resolved`; e2e `a customer reports a problem and staff answer, refund and resolve it` |
+| Refunds need amount and reason; large ones a second admin | `OperationsTests.Large_refunds_wait_for_a_second_admin...`, `Simultaneous_refunds_cannot_return_more_than_was_paid` |
+| Payment ledger reconciles | `OperationsTests.Reconciliation_passes_honest_books_and_reports_what_does_not_add_up`, `With_stripe_reconciliation_finds_a_missed_webhook...`; `ReconciliationRulesTests` |
+| Audit: staff actions recorded and readable | Same tests (audit assertions); e2e `an admin checks the books, reads the audit log and finds any booking` |
+| Booking exceptions; support restricted by role | `OperationsTests.Staff_find_any_booking_see_what_needs_attention_and_an_admin_can_settle_it` |
+
+Delivered (ADR 0012): Operations module; migration `OperationsCasesRefundsAndReconciliation`;
+API under `/v1/cases` and `/v1/admin/*` (bookings, cases, refunds, reconciliation, requests,
+audit, outbox dead letters, feature flags); admin console sections Bookings, Cases, Payments,
+Requests, Audit log and System; "Report a problem" on a booking and "Your reports";
+emails for cases and staff refunds. New settings `Operations:CaseResponseHours`,
+`Payments:RefundApprovalThreshold`, `Payments:ReconciliationHours`,
+`Payments:ReconciliationWindowDays` (defaults for the founder to review).
+
+Test counts on 2026-12-07: 227 unit, 138 integration, 146 web unit, 104 end-to-end.
+
+### Still to do in Sprint 6
+
+Reviews (verified, one per completed booking, moderation), deals, analytics (provider
+dashboard, revenue reports), and paying providers after a job (needs the founder's
+decision on when).
 
 ## Sprint 7 — not started
 

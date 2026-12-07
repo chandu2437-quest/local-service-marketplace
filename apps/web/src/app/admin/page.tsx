@@ -2,19 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { isPlatformStaff } from "@/business-objects/user";
-import { ButtonLink, buttonClass } from "@/components/ui/button";
+import { AdminNav, NoAdminAccess } from "@/components/admin/shared";
+import { buttonClass } from "@/components/ui/button";
 import { Page } from "@/components/ui/page";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { adminListLimit, listProvidersForAdmin } from "@/managers/admin-manager";
 import { requireUser } from "@/managers/auth-manager";
+import { getAttentionCounts } from "@/managers/operations-manager";
 
 export const metadata: Metadata = { title: "Admin console" };
 
 export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
-    <Page icon="shield" tone="sky" title="Admin console" intro="Providers on the platform and their verification status.">
+    <Page icon="shield" tone="sky" title="Admin console" intro="What needs attention, and the providers on the platform.">
       <Suspense
         fallback={
           <LoadingRegion label="Loading providers">
@@ -33,24 +35,45 @@ async function Providers({ searchParams }: Pick<PageProps<"/admin">, "searchPara
   const q = (await searchParams).q;
   const search = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) ?? "";
   // The API enforces this too; here it only decides what to show.
-  if (!isPlatformStaff(user))
-    return (
-      <EmptyState
-        title="You don't have access to the admin console"
-        description="This area is for platform administrators and support staff."
-        action={<ButtonLink href="/">Go to home</ButtonLink>}
-      />
-    );
+  if (!isPlatformStaff(user)) return <NoAdminAccess />;
 
-  const [waiting, providers] = await Promise.all([
+  const [waiting, providers, counts] = await Promise.all([
     listProvidersForAdmin("/admin", "PendingReview"),
     listProvidersForAdmin("/admin", undefined, search),
+    getAttentionCounts("/admin"),
   ]);
+  const attention = [
+    { href: "/admin/cases", count: counts.openCases, label: "open support cases", note: counts.overdueCases > 0 ? `${counts.overdueCases} overdue` : null },
+    { href: "/admin/bookings?view=attention", count: counts.bookings, label: "bookings to look at", note: null },
+    { href: "/admin/payments", count: counts.refunds, label: "refunds waiting for approval", note: null },
+    { href: "/admin/payments#reconciliation", count: counts.findings, label: "payments that do not add up", note: null },
+    { href: "/admin/system", count: counts.deadLetters, label: "notifications that failed", note: null },
+  ];
   const providerLink = "inline-flex min-h-11 items-center font-medium text-primary underline";
 
   return (
     // A flex column, not a grid: a grid track would grow to the width of the scrolling table.
     <div className="flex flex-col gap-8">
+      <AdminNav current="/admin" />
+      <section aria-labelledby="attention-heading" className="-mt-8">
+        <h2 id="attention-heading" className="text-lg font-semibold">
+          Needs attention
+        </h2>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {attention.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} className="flex min-h-11 items-baseline gap-2 rounded-lg border border-border px-3 py-2 hover:bg-surface">
+                <span className={`text-xl font-semibold ${item.count > 0 ? "text-attention" : "text-muted"}`}>{item.count}</span>
+                <span className="text-sm">
+                  {item.label}
+                  {item.note ? <span className="text-critical"> ({item.note})</span> : null}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section aria-labelledby="waiting-heading">
         <h2 id="waiting-heading" className="text-lg font-semibold">
           Waiting for review

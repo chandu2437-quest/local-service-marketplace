@@ -120,3 +120,50 @@ export async function newCustomerToken(page: Page): Promise<string> {
   await post("/v1/auth/email/confirm", { email, code: await latestEmailCode(page, email) });
   return (await (await post("/v1/auth/sign-in", { email, password })).json()).accessToken;
 }
+
+/** Registers a throwaway customer through the API: what they sign in with, and a token for setting up their data. */
+export async function newCustomer(page: Page): Promise<{ email: string; password: string; token: string }> {
+  const email = uniqueEmail();
+  const password = "correct horse battery staple";
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(`${apiUrl}${path}`, { data });
+    expect(response.ok(), `${path} -> ${response.status()}`).toBe(true);
+    return response;
+  };
+  await post("/v1/auth/register", { email, password, displayName: "Erin Example" });
+  await post("/v1/auth/email/confirm", { email, code: await latestEmailCode(page, email) });
+  return { email, password, token: (await (await post("/v1/auth/sign-in", { email, password })).json()).accessToken };
+}
+
+/** Books and pays for a car detailing job with a sample provider through the API, for the customer the token belongs to. */
+export async function bookAndPay(page: Page, token: string, providerSlug = "lone-star-mobile-detailing"): Promise<{ id: string; reference: string }> {
+  const headers = { Authorization: `Bearer ${token}` };
+  const json = async (response: Awaited<ReturnType<Page["request"]["post"]>>) => {
+    expect(response.ok(), `${response.url()} -> ${response.status()}`).toBe(true);
+    return response.json();
+  };
+  const services: { id: string }[] = await json(await page.request.get(`${apiUrl}/v1/providers/${providerSlug}/services`));
+  const serviceId = services[0].id;
+  const quote = await json(await page.request.post(`${apiUrl}/v1/quotes`, {
+    headers, data: { serviceId, location: "75061", inputs: { vehicleType: "sedan", package: "exterior" } },
+  }));
+  const availability = await json(await page.request.get(`${apiUrl}/v1/services/${serviceId}/slots?days=14`));
+  const starts: string[] = availability.days.flatMap((day: { slots: { startUtc: string }[] }) => day.slots.map((slot) => slot.startUtc));
+  // Tests run in parallel against the same provider: another may take the same time first, so try a few.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const startUtc = starts[Math.floor(Math.random() * starts.length)];
+    const held = await page.request.post(`${apiUrl}/v1/holds`, { headers, data: { quoteId: quote.id, startUtc } });
+    if (held.status() === 409) continue;
+    const hold = await json(held);
+    const booking = await json(await page.request.post(`${apiUrl}/v1/bookings`, {
+      headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
+      data: { holdId: hold.id, address: { line1: "12 Example Street", city: "Irving", region: "TX", postalCode: "75061" } },
+    }));
+    await json(await page.request.post(`${apiUrl}/v1/payments/sandbox/bookings/${booking.id}/simulate`, { headers, data: { outcome: "succeeded" } }));
+    return { id: booking.id, reference: booking.reference };
+  }
+  throw new Error("No free time could be reserved.");
+}
+
+/** A status message that is on screen (earlier pages stay mounted but hidden). */
+export const statusMessage = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text, visible: true });
