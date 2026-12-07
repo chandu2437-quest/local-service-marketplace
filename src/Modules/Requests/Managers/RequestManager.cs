@@ -18,6 +18,8 @@ public interface IRequestManager
     /// <summary>Publishes a request and invites the first qualified providers.</summary>
     Task<RequestView> CreateAsync(NewRequest input, CancellationToken cancellationToken);
     Task<IReadOnlyList<RequestView>> ListMineAsync(CancellationToken cancellationToken);
+    /// <summary>Requests of every consumer, newest first, for platform staff. Read-only.</summary>
+    Task<IReadOnlyList<RequestView>> ListForStaffAsync(RequestStatus? status, int? limit, CancellationToken cancellationToken);
     /// <summary>Readable by the consumer who asked and by platform staff; "not found" for everyone else.</summary>
     Task<RequestView> GetAsync(Guid requestId, CancellationToken cancellationToken);
     /// <summary>Before an offer is accepted, the consumer may take the request back.</summary>
@@ -82,6 +84,20 @@ internal sealed class RequestManager(
         foreach (var aggregate in aggregates) changed |= RequestLifecycle.Settle(aggregate, now);
         // Losing a race here only means someone else has just recorded the same thing.
         if (changed) await store.TrySaveAsync(cancellationToken);
+        var views = new List<RequestView>();
+        foreach (var aggregate in aggregates) views.Add(await ToViewAsync(aggregate, cancellationToken));
+        return views;
+    }
+
+    public async Task<IReadOnlyList<RequestView>> ListForStaffAsync(RequestStatus? status, int? limit, CancellationToken cancellationToken)
+    {
+        RequireUser();
+        if (actor.PlatformRole is not (PlatformRole.Admin or PlatformRole.Support)) throw Errors.Forbidden();
+        if (status is { } wanted && !Enum.IsDefined(wanted)) throw Errors.Invalid("status", "Unknown status.");
+        var aggregates = await store.ListForStaffAsync(status, Math.Clamp(limit ?? 50, 1, MaxListSize), cancellationToken);
+        // Shown as they read now; recording that is left to the request's own people and the sweep.
+        var now = clock.GetUtcNow();
+        foreach (var aggregate in aggregates) RequestLifecycle.Settle(aggregate, now);
         var views = new List<RequestView>();
         foreach (var aggregate in aggregates) views.Add(await ToViewAsync(aggregate, cancellationToken));
         return views;

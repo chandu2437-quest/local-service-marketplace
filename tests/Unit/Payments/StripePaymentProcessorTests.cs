@@ -245,4 +245,19 @@ public sealed class StripePaymentProcessorTests
 
         Assert.NotNull(Processor(new FakeStripe()).ReadWebhook(payload, header));
     }
+
+    [Fact]
+    public async Task What_stripe_itself_recorded_is_read_in_one_call_for_reconciliation()
+    {
+        var stripe = new FakeStripe()
+            .Answer("""{"id":"cs_test_123","payment_status":"paid","amount_total":10000,"payment_intent":{"id":"pi_1","latest_charge":{"id":"ch_1","amount_refunded":2500,"disputed":true}}}""")
+            .Answer("""{"id":"cs_test_456","payment_status":"unpaid","amount_total":10000,"payment_intent":null}""");
+        var processor = Processor(stripe);
+
+        Assert.Equal(new ProcessorChargeState(true, 10000, 2500, true), await processor.GetChargeStateAsync("cs_test_123", CancellationToken.None));
+        // Unpaid: nothing was taken, whatever the session would have cost.
+        Assert.Equal(new ProcessorChargeState(false, 0, 0, false), await processor.GetChargeStateAsync("cs_test_456", CancellationToken.None));
+        Assert.All(stripe.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
+        Assert.Equal("/v1/checkout/sessions/cs_test_123", stripe.Requests[0].Path);
+    }
 }

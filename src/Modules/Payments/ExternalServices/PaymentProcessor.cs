@@ -31,6 +31,8 @@ public interface IPaymentProcessor
     /// <summary>Where the consumer pays; null when the processor has no page of its own (the sandbox) or the page has closed.</summary>
     Task<Uri?> GetPaymentPageAsync(string intentId, CancellationToken cancellationToken);
     Task<ProcessorRefund> RefundAsync(string intentId, long amount, string idempotencyKey, CancellationToken cancellationToken);
+    /// <summary>What the processor itself says about a payment, for reconciliation; null when it keeps no record (the sandbox).</summary>
+    Task<ProcessorChargeState?> GetChargeStateAsync(string intentId, CancellationToken cancellationToken);
     /// <summary>Starts or resumes the processor's hosted payout onboarding and reports where the provider stands.</summary>
     Task<ProcessorPayoutAccount> OnboardPayoutAccountAsync(Guid providerId, string? existingAccountId, CancellationToken cancellationToken);
     /// <summary>Asks the processor whether it can pay this account now.</summary>
@@ -63,6 +65,9 @@ internal sealed class SandboxPaymentProcessor(IOptions<PaymentsOptions> options)
 
     public Task<ProcessorRefund> RefundAsync(string intentId, long amount, string idempotencyKey, CancellationToken cancellationToken) =>
         Task.FromResult(new ProcessorRefund($"re_sbx_{Digest(intentId + idempotencyKey)}"));
+
+    // The sandbox keeps no record of its own, so there is nothing to compare the ledger with.
+    public Task<ProcessorChargeState?> GetChargeStateAsync(string intentId, CancellationToken cancellationToken) => Task.FromResult<ProcessorChargeState?>(null);
 
     public Task<ProcessorPayoutAccount> OnboardPayoutAccountAsync(Guid providerId, string? existingAccountId, CancellationToken cancellationToken) =>
         // The sandbox approves at once; a real processor returns Pending until its hosted form is completed.

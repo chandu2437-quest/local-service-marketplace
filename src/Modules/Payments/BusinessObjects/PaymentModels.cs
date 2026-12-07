@@ -50,6 +50,8 @@ public static class PaymentErrorCodes
 {
     public const string InvalidSignature = "payment.invalid_signature";
     public const string ProcessorUnavailable = "payment.processor_unavailable";
+    public const string NotRefundable = "payment.not_refundable";
+    public const string RefundNeedsAnotherAdmin = "payment.refund_needs_another_admin";
 }
 
 public static class PaymentRules

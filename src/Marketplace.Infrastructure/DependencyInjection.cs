@@ -50,6 +50,8 @@ public static class DependencyInjection
         services.AddScoped<IMarketplaceDb>(provider => provider.GetRequiredService<MarketplaceDbContext>());
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IOutbox, Outbox>();
+        services.AddScoped<IAuditReader, AuditReader>();
+        services.AddScoped<IOutboxMonitor, OutboxMonitor>();
         services.AddValidatedOptions<OutboxOptions>(OutboxOptions.Section);
         services.AddSingleton<IOutboxDispatcher, OutboxDispatcher>();
         services.AddHostedService<OutboxDispatcherService>();

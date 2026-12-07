@@ -67,6 +67,20 @@ internal sealed class StripePaymentProcessor(
         return new ProcessorRefund(Text(refund, "id") ?? throw Unavailable());
     }
 
+    public async Task<ProcessorChargeState?> GetChargeStateAsync(string intentId, CancellationToken cancellationToken)
+    {
+        // One call: the session, with its payment intent and that intent's charge filled in.
+        using var session = await SendAsync(HttpMethod.Get,
+            $"v1/checkout/sessions/{Uri.EscapeDataString(intentId)}?expand[]=payment_intent.latest_charge", null, cancellationToken);
+        var root = session.RootElement;
+        var paid = Text(root, "payment_status") == "paid";
+        var charge = root.TryGetProperty("payment_intent", out var intent) && intent.ValueKind == JsonValueKind.Object
+                     && intent.TryGetProperty("latest_charge", out var found) && found.ValueKind == JsonValueKind.Object ? found : default;
+        return new ProcessorChargeState(paid, paid ? Number(root, "amount_total") : 0,
+            charge.ValueKind == JsonValueKind.Object ? Number(charge, "amount_refunded") : 0,
+            charge.ValueKind == JsonValueKind.Object && Flag(charge, "disputed"));
+    }
+
     public async Task<ProcessorPayoutAccount> OnboardPayoutAccountAsync(Guid providerId, string? existingAccountId, CancellationToken cancellationToken)
     {
         var accountId = existingAccountId;
@@ -209,6 +223,9 @@ internal sealed class StripePaymentProcessor(
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
+
+    private static long Number(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.TryGetInt64(out var number) ? number : 0;
 
     private static bool Flag(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;

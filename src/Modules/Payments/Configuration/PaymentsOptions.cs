@@ -31,6 +31,18 @@ public sealed class PaymentsOptions
     /// <summary>Marketplace commission on a completed job, in hundredths of a percent (800 = 8%). Frozen on each booking.</summary>
     [Range(0, 5000)]
     public int CommissionBasisPoints { get; set; }
+
+    /// <summary>Refunds an admin issues at or above this amount (minor units) need a second admin. Zero: every refund does.</summary>
+    [Range(0, long.MaxValue)]
+    public long RefundApprovalThreshold { get; set; }
+
+    /// <summary>How often reconciliation runs by itself. Zero: only when an admin starts it.</summary>
+    [Range(0, 7 * 24)]
+    public int ReconciliationHours { get; set; }
+
+    /// <summary>Reconciliation checks the payments that changed in this many days, and those the last run found wrong.</summary>
+    [Range(1, 366)]
+    public int ReconciliationWindowDays { get; set; }
 }
 
 internal sealed class PaymentsOptionsValidator(IHostEnvironment environment) : IValidateOptions<PaymentsOptions>

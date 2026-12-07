@@ -65,3 +65,29 @@ internal sealed class BookingPaymentOutcomes(IBookingStore store, Occupancy occu
     /// <summary>A failed attempt changes nothing: the consumer may pay again until the deadline.</summary>
     public Task PaymentFailedAsync(Guid bookingId, CancellationToken cancellationToken) => Task.CompletedTask;
 }
+
+/// <summary>What other modules may ask about bookings. Read-only and free of other modules' contracts.</summary>
+internal sealed class BookingDirectory(IBookingStore store, TimeProvider clock) : IBookingDirectory
+{
+    public async Task<BookingRef?> FindAsync(Guid bookingId, CancellationToken cancellationToken) =>
+        (await GetAsync([bookingId], cancellationToken)).GetValueOrDefault(bookingId);
+
+    public async Task<IReadOnlyDictionary<Guid, BookingRef>> GetAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        return (await store.GetManyAsync(bookingIds, cancellationToken)).ToDictionary(b => b.Id, b => new BookingRef(
+            b.Id, BookingRules.Reference(b.Id), Phase(b.Status, b.PaymentDueAtUtc, now), b.ConsumerUserId, b.ProviderId, b.ServiceName, b.ProviderName,
+            b.StartUtc, b.EndUtc, b.TimeZoneId, b.Total, b.Currency));
+    }
+
+    private static BookingPhase Phase(BookingStatus status, DateTimeOffset paymentDueAtUtc, DateTimeOffset now) => status switch
+    {
+        // Unpaid and past the deadline has lost its time, whether or not that was recorded yet.
+        BookingStatus.PaymentPending => paymentDueAtUtc > now ? BookingPhase.AwaitingPayment : BookingPhase.Expired,
+        BookingStatus.Confirmed => BookingPhase.Confirmed,
+        BookingStatus.InProgress => BookingPhase.InProgress,
+        BookingStatus.Completed => BookingPhase.Completed,
+        BookingStatus.Cancelled => BookingPhase.Cancelled,
+        _ => BookingPhase.Expired,
+    };
+}

@@ -87,4 +87,40 @@ public sealed class NotificationTemplatesTests
         Assert.False(NotificationTemplates.Covers("booking.completed"));
         Assert.True(NotificationTemplates.Covers("offer.closed"));
     }
+
+    [Fact]
+    public void The_person_who_reported_a_problem_is_told_what_happens_without_what_was_written()
+    {
+        object Payload(object? extra = null) => new
+        {
+            caseId = Thing, reference = "CS-1234ABCD", bookingId = Other, bookingReference = "BK-9999AAAA", openedByUserId = Consumer, kind = "Quality", extra,
+        };
+
+        var opened = Assert.Single(NotificationTemplates.For(Event("case.opened", Payload(new { responseHours = 24 })), Site));
+        Assert.Equal((Audience.User(Consumer), "We received your report (CS-1234ABCD)"), (opened.Audience, opened.Subject));
+        Assert.Contains("about booking BK-9999AAAA", opened.Body);
+        Assert.Contains("within 24 hours", opened.Body);
+        Assert.Contains($"https://web.example/support/cases/{Thing}", opened.Body);
+
+        Assert.Equal("Support replied to your report (CS-1234ABCD)", Assert.Single(NotificationTemplates.For(Event("case.replied", Payload()), Site)).Subject);
+        Assert.Equal("Your report CS-1234ABCD is resolved", Assert.Single(NotificationTemplates.For(Event("case.resolved", Payload()), Site)).Subject);
+
+        // A case staff opened themselves has nobody to tell.
+        Assert.Empty(NotificationTemplates.For(Event("case.replied", new { caseId = Thing, reference = "CS-1234ABCD", openedByUserId = (Guid?)null }), Site));
+    }
+
+    [Fact]
+    public void The_consumer_is_told_about_a_refund_staff_issued()
+    {
+        var draft = Assert.Single(NotificationTemplates.For(Event("payment.refunded", new
+        {
+            bookingId = Thing, consumerUserId = Consumer, providerId = Provider, amount = 2500, currency = "USD", reference = "BK-9999AAAA",
+            serviceName = "Tidy up", providerName = "Sparkle",
+        }), Site));
+
+        Assert.Equal((Audience.User(Consumer), "Refund of 25.00 USD for booking BK-9999AAAA"), (draft.Audience, draft.Subject));
+        Assert.Contains("(Tidy up with Sparkle)", draft.Body);
+        Assert.Contains($"https://web.example/bookings/{Thing}", draft.Body);
+        Assert.Empty(NotificationTemplates.For(Event("payment.refunded", new { bookingId = Thing, consumerUserId = Consumer, amount = 2500, currency = "USD" }), Site));
+    }
 }

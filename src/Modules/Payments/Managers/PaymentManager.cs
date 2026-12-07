@@ -40,7 +40,7 @@ public interface ISandboxPayments
 }
 
 internal sealed class PaymentManager(
-    IPaymentStore store, IPaymentProcessor processor, IPaymentOutcomeHandler outcomes, ICurrentActor actor, TimeProvider clock)
+    IPaymentStore store, IPaymentProcessor processor, PaymentRefunds refunds, IPaymentOutcomeHandler outcomes, ICurrentActor actor, TimeProvider clock)
     : IPaymentManager, IPaymentWebhookHandler, ISandboxPayments
 {
     public async Task<PaymentInfo> CreateForBookingAsync(NewPayment input, CancellationToken cancellationToken)
@@ -78,10 +78,14 @@ internal sealed class PaymentManager(
 
     public async Task<long> RefundInFullAsync(Guid bookingId, CancellationToken cancellationToken)
     {
+        // Under the payment's lock, so a refund staff issue at the same moment cannot count on the same money.
+        await using var transaction = await store.BeginTransactionAsync(cancellationToken);
+        await store.LockPaymentAsync(bookingId, cancellationToken);
         var payment = await store.FindByBookingAsync(bookingId, tracked: true, cancellationToken);
-        var refundable = payment is { Status: PaymentStatus.Paid or PaymentStatus.PartiallyRefunded } ? payment.Amount - payment.RefundedAmount : 0;
-        if (refundable > 0) await RefundAsync(payment!, refundable, $"cancel:{bookingId}", cancellationToken);
+        var refundable = payment is null ? 0 : RefundRules.Remaining(payment.Status, payment.Amount, payment.RefundedAmount);
+        if (refundable > 0) await refunds.ApplyAsync(payment!, refundable, $"cancel:{bookingId}", cancellationToken);
         await store.SaveAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return refundable;
     }
 
@@ -136,26 +140,38 @@ internal sealed class PaymentManager(
         store.Add(Entry(payment, LedgerEntryType.Charge, payment.Amount, processorEvent.Id));
         // The booking decides: confirmed, or (its time was given away) the money goes straight back.
         if (await outcomes.PaymentSucceededAsync(payment.BookingId, cancellationToken) == PaymentAcceptance.RefundRequired)
-            await RefundAsync(payment, payment.Amount, $"auto:{processorEvent.Id}", cancellationToken);
+            await refunds.ApplyAsync(payment, payment.Amount, $"auto:{processorEvent.Id}", cancellationToken);
     }
 
-    private async Task RefundAsync(Payment payment, long amount, string idempotencyKey, CancellationToken cancellationToken)
-    {
-        var refund = await processor.RefundAsync(payment.ProcessorIntentId, amount, idempotencyKey, cancellationToken);
-        payment.RefundedAmount += amount;
-        payment.Status = payment.RefundedAmount >= payment.Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
-        payment.UpdatedAtUtc = clock.GetUtcNow();
-        store.Add(Entry(payment, LedgerEntryType.Refund, -amount, refund.RefundId));
-    }
-
-    private LedgerEntry Entry(Payment payment, LedgerEntryType type, long amount, string reference) => new()
-    {
-        Id = Guid.CreateVersion7(), PaymentId = payment.Id, BookingId = payment.BookingId, Type = type, Amount = amount,
-        Currency = payment.Currency, ProcessorReference = reference, OccurredAtUtc = clock.GetUtcNow(),
-    };
+    private LedgerEntry Entry(Payment payment, LedgerEntryType type, long amount, string reference) => PaymentRefunds.Entry(payment, type, amount, reference, clock.GetUtcNow());
 
     private static PaymentInfo ToInfo(Payment p) =>
         new(p.Id, p.BookingId, p.Status, p.Amount, p.RefundedAmount, p.Currency, p.Processor, p.ProcessorIntentId);
+}
+
+/// <summary>
+/// Returns money on a payment: asks the processor, then records it on the payment and in the
+/// ledger. The caller saves. The one place refunds are applied, whoever asked for them.
+/// </summary>
+internal sealed class PaymentRefunds(IPaymentStore store, IPaymentProcessor processor, TimeProvider clock)
+{
+    /// <returns>The processor's id of the refund.</returns>
+    public async Task<string> ApplyAsync(Payment payment, long amount, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        var refund = await processor.RefundAsync(payment.ProcessorIntentId, amount, idempotencyKey, cancellationToken);
+        var now = clock.GetUtcNow();
+        payment.RefundedAmount += amount;
+        payment.Status = payment.RefundedAmount >= payment.Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
+        payment.UpdatedAtUtc = now;
+        store.Add(Entry(payment, LedgerEntryType.Refund, -amount, refund.RefundId, now));
+        return refund.RefundId;
+    }
+
+    public static LedgerEntry Entry(Payment payment, LedgerEntryType type, long amount, string reference, DateTimeOffset now) => new()
+    {
+        Id = Guid.CreateVersion7(), PaymentId = payment.Id, BookingId = payment.BookingId, Type = type, Amount = amount,
+        Currency = payment.Currency, ProcessorReference = reference, OccurredAtUtc = now,
+    };
 }
 
 /// <summary>Payout onboarding: whether the processor can pay a provider.</summary>

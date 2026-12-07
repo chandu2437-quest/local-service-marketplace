@@ -1,4 +1,5 @@
 using Marketplace.Modules.Requests.BusinessObjects;
+using Marketplace.SharedKernel.Auth;
 using Marketplace.Modules.Requests.Contracts;
 using Marketplace.Modules.Requests.Managers;
 using Marketplace.SharedKernel.Errors;
@@ -91,6 +92,12 @@ internal static class RequestEndpoints
             .WithName("WithdrawOffer").WithTags("Provider portal").RequireAuthorization()
             .WithSummary("Takes back an offer nobody has accepted yet.")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+
+        endpoints.MapGet("/admin/requests", async Task<Ok<RequestResponse[]>> (RequestStatus? status, int? limit, IRequestManager manager, CancellationToken ct) =>
+                TypedResults.Ok((await manager.ListForStaffAsync(status, limit, ct)).Select(ToResponse).ToArray()))
+            .WithName("AdminListRequests").WithTags("Admin").RequireAuthorization(Policies.PlatformStaff)
+            .WithSummary("Requests of every consumer, newest first, with their offers. Read-only.")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 
     private static RequestResponse ToResponse(RequestView r) => new(

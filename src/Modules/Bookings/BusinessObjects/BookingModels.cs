@@ -33,6 +33,26 @@ public enum BookingActor { Consumer, Provider, Staff }
 
 public enum BookingAction { Cancel, Start, Complete }
 
+/// <summary>Why platform staff should look at a booking.</summary>
+public enum BookingAttention
+{
+    None = 0,
+    /// <summary>Created and not paid yet; its time is still reserved.</summary>
+    AwaitingPayment = 1,
+    /// <summary>Paid, its time has passed and the provider never started it: possibly nobody came.</summary>
+    NotStarted = 2,
+    /// <summary>Started and still not finished long after its end.</summary>
+    NotCompleted = 3,
+    RecentlyCancelled = 4,
+}
+
+/// <summary>What platform staff filter the booking list by.</summary>
+/// <param name="Search">A booking reference (BK-1A2B3C4D) or id.</param>
+public sealed record StaffBookingQuery(BookingStatus? Status, BookingAttention? Attention, bool AttentionOnly, Guid? ProviderId, string? Search, int? Limit);
+
+/// <summary>A booking as platform staff see it: with who booked, so both sides can be contacted.</summary>
+public sealed record StaffBookingView(BookingView Booking, BookingAttention Attention, string ConsumerName, string ConsumerEmail);
+
 public static class BookingErrorCodes
 {
     public const string SlotUnavailable = "booking.slot_unavailable";
@@ -57,10 +77,36 @@ public static class BookingRules
     public static BookingStatus? Next(BookingStatus current, BookingAction action, BookingActor by) => (current, action, by) switch
     {
         (BookingStatus.PaymentPending or BookingStatus.Confirmed, BookingAction.Cancel, _) => BookingStatus.Cancelled,
+        // Staff settle what the two sides left open: a job that was started but went wrong, or one nobody closed.
+        (BookingStatus.InProgress, BookingAction.Cancel, BookingActor.Staff) => BookingStatus.Cancelled,
         (BookingStatus.Confirmed, BookingAction.Start, BookingActor.Provider) => BookingStatus.InProgress,
         (BookingStatus.InProgress, BookingAction.Complete, BookingActor.Provider) => BookingStatus.Completed,
+        (BookingStatus.Confirmed or BookingStatus.InProgress, BookingAction.Complete, BookingActor.Staff) => BookingStatus.Completed,
         _ => null,
     };
+
+    /// <summary>How long after its end a started job may stay open before staff are shown it.</summary>
+    public const int NotCompletedAfterHours = 12;
+    public const int RecentlyCancelledDays = 14;
+
+    /// <summary>Why staff should look at a booking now; None for the ordinary ones.</summary>
+    /// <param name="status">The status as it reads now (an unpaid booking past its deadline is Expired).</param>
+    public static BookingAttention Attention(BookingStatus status, DateTimeOffset endUtc, DateTimeOffset updatedAtUtc, DateTimeOffset now) => status switch
+    {
+        BookingStatus.PaymentPending => BookingAttention.AwaitingPayment,
+        BookingStatus.Confirmed when endUtc <= now => BookingAttention.NotStarted,
+        BookingStatus.InProgress when endUtc.AddHours(NotCompletedAfterHours) <= now => BookingAttention.NotCompleted,
+        BookingStatus.Cancelled when updatedAtUtc >= now.AddDays(-RecentlyCancelledDays) => BookingAttention.RecentlyCancelled,
+        _ => BookingAttention.None,
+    };
+
+    /// <summary>The hexadecimal tail of a booking id a search text stands for ("BK-1A2B3C4D"); null when it is not a reference.</summary>
+    public static string? ReferenceTail(string? search)
+    {
+        var text = search?.Trim() ?? "";
+        if (text.StartsWith("BK-", StringComparison.OrdinalIgnoreCase)) text = text[3..];
+        return text.Length == 8 && text.All(Uri.IsHexDigit) ? text.ToUpperInvariant() : null;
+    }
 
     /// <summary>
     /// Whether a cancellation returns the payment. Providers and staff always trigger a full

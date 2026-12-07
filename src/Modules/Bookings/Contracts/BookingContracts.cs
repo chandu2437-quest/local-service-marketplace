@@ -35,6 +35,12 @@ public sealed record BookingResponse(
 
 public sealed record CancelBookingRequest(string? Reason);
 
+/// <summary>A booking as platform staff see it.</summary>
+/// <param name="Attention">Why staff should look at it now; None for ordinary bookings.</param>
+public sealed record StaffBookingResponse(BookingResponse Booking, BookingAttention Attention, string ConsumerName, string ConsumerEmail);
+
+public sealed record CompleteBookingAsStaffRequest(string? Reason);
+
 /// <summary>Working hours on one weekday in the provider's local time, as minutes from midnight.</summary>
 public sealed record WorkingWindowDto(DayOfWeek Day, int StartMinute, int EndMinute);
 

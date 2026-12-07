@@ -35,6 +35,9 @@ public interface IBookingStore
     Task<Booking?> FindAsync(Guid id, CancellationToken cancellationToken);
     Task<IReadOnlyList<Booking>> ListForConsumerAsync(Guid consumerUserId, int limit, CancellationToken cancellationToken);
     Task<IReadOnlyList<Booking>> ListForProviderAsync(Guid providerId, DateTimeOffset fromUtc, DateTimeOffset toUtc, int limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Booking>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+    /// <summary>Bookings of every provider, newest first, for platform staff.</summary>
+    Task<IReadOnlyList<Booking>> ListForStaffAsync(StaffBookingQuery query, DateTimeOffset now, int limit, CancellationToken cancellationToken);
     Task<Guid?> FindIdempotentResultAsync(Guid userId, string action, string key, CancellationToken cancellationToken);
     void Add(Hold hold);
     void Add(Booking booking);
@@ -121,6 +124,48 @@ internal sealed class BookingStore(IMarketplaceDb db) : IBookingStore
     public async Task<IReadOnlyList<Booking>> ListForProviderAsync(Guid providerId, DateTimeOffset fromUtc, DateTimeOffset toUtc, int limit, CancellationToken cancellationToken) =>
         await db.Set<Booking>().AsNoTracking().Where(b => b.ProviderId == providerId && b.StartUtc < toUtc && b.EndUtc > fromUtc)
             .OrderBy(b => b.StartUtc).Take(limit).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Booking>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0 ? [] : await db.Set<Booking>().AsNoTracking().Where(b => ids.Contains(b.Id)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Booking>> ListForStaffAsync(StaffBookingQuery query, DateTimeOffset now, int limit, CancellationToken cancellationToken)
+    {
+        var bookings = db.Set<Booking>().AsNoTracking();
+        if (query.ProviderId is { } providerId) bookings = bookings.Where(b => b.ProviderId == providerId);
+
+        // An unpaid booking past its deadline reads as expired even before anything records it.
+        bookings = query.Status switch
+        {
+            null => bookings,
+            BookingStatus.PaymentPending => bookings.Where(b => b.Status == BookingStatus.PaymentPending && b.PaymentDueAtUtc > now),
+            BookingStatus.Expired => bookings.Where(b => b.Status == BookingStatus.Expired || (b.Status == BookingStatus.PaymentPending && b.PaymentDueAtUtc <= now)),
+            var status => bookings.Where(b => b.Status == status),
+        };
+
+        var notCompletedBefore = now.AddHours(-BookingRules.NotCompletedAfterHours);
+        var cancelledSince = now.AddDays(-BookingRules.RecentlyCancelledDays);
+        bookings = query.Attention switch
+        {
+            BookingAttention.AwaitingPayment => bookings.Where(b => b.Status == BookingStatus.PaymentPending && b.PaymentDueAtUtc > now),
+            BookingAttention.NotStarted => bookings.Where(b => b.Status == BookingStatus.Confirmed && b.EndUtc <= now),
+            BookingAttention.NotCompleted => bookings.Where(b => b.Status == BookingStatus.InProgress && b.EndUtc <= notCompletedBefore),
+            BookingAttention.RecentlyCancelled => bookings.Where(b => b.Status == BookingStatus.Cancelled && b.UpdatedAtUtc >= cancelledSince),
+            _ when query.AttentionOnly => bookings.Where(b =>
+                (b.Status == BookingStatus.PaymentPending && b.PaymentDueAtUtc > now)
+                || (b.Status == BookingStatus.Confirmed && b.EndUtc <= now)
+                || (b.Status == BookingStatus.InProgress && b.EndUtc <= notCompletedBefore)
+                || (b.Status == BookingStatus.Cancelled && b.UpdatedAtUtc >= cancelledSince)),
+            _ => bookings,
+        };
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            if (Guid.TryParse(query.Search.Trim(), out var id)) bookings = bookings.Where(b => b.Id == id);
+            else if (BookingRules.ReferenceTail(query.Search) is { } tail) bookings = bookings.Where(b => b.Id.ToString().EndsWith(tail));
+            else return [];
+        }
+        return await bookings.OrderByDescending(b => b.CreatedAtUtc).Take(limit).ToListAsync(cancellationToken);
+    }
 
     public async Task<Guid?> FindIdempotentResultAsync(Guid userId, string action, string key, CancellationToken cancellationToken) =>
         await db.Set<IdempotencyRecord>().Where(r => r.UserId == userId && r.Action == action && r.Key == key)
