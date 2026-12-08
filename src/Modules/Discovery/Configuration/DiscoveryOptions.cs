@@ -20,4 +20,15 @@ public sealed class DiscoveryOptions
     /// <summary>Most services that can be compared side by side.</summary>
     [Range(2, 6)]
     public int MaxCompare { get; set; }
+
+    /// <summary>
+    /// Where businesses that have not joined come from: "None" (off) or "Sandbox" (invented samples).
+    /// A real source is fetched on demand and costs money per search.
+    /// </summary>
+    [Required, RegularExpression("^(None|Sandbox)$")]
+    public string OutsideListingsProvider { get; set; } = "";
+
+    /// <summary>Most outside businesses shown for one search.</summary>
+    [Range(1, 20)]
+    public int OutsideListingsMax { get; set; }
 }

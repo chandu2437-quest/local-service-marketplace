@@ -946,6 +946,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/listings/outside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Businesses of one kind near a place that have not joined, from an outside source. Fetched on demand, never stored; empty while switched off. */
+        get: operations["ListOutsideListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/services/search": {
         parameters: {
             query?: never;
@@ -2371,6 +2388,24 @@ export interface components {
             canOffer: boolean;
             offer: null | components["schemas"]["OwnOfferResponse"];
             services: components["schemas"]["OfferableServiceResponse"][];
+        };
+        OutsideListingResponse: {
+            externalId: string;
+            name: string;
+            address: null | string;
+            /** Format: double */
+            rating: null | number | string;
+            /** Format: int32 */
+            ratingCount: null | number | string;
+            phone: null | string;
+            websiteUrl: null | string;
+            sourceUrl: null | string;
+        };
+        OutsideListingsResponse: {
+            place: components["schemas"]["PlaceResponse"];
+            sourceName: null | string;
+            isSample: boolean;
+            listings: components["schemas"]["OutsideListingResponse"][];
         };
         OwnOfferResponse: {
             /** Format: uuid */
@@ -5370,6 +5405,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalDealsResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListOutsideListings: {
+        parameters: {
+            query?: {
+                category?: string;
+                location?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideListingsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unprocessable Entity */

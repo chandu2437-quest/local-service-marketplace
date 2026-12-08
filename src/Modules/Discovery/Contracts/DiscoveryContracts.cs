@@ -66,3 +66,12 @@ public sealed record LocalDealResponse(
     string ProviderSlug, string ProviderName, bool ProviderIsVerified, string City, string Region);
 
 public sealed record LocalDealsResponse(PlaceResponse Place, IReadOnlyList<LocalDealResponse> Deals);
+
+/// <summary>A business that has not joined, as an outside source describes it. It cannot be booked here.</summary>
+/// <param name="SourceUrl">The business on the source's own site.</param>
+public sealed record OutsideListingResponse(
+    string ExternalId, string Name, string? Address, double? Rating, int? RatingCount, string? Phone, string? WebsiteUrl, string? SourceUrl);
+
+/// <param name="SourceName">Who to credit on screen; null when there is nothing to show.</param>
+/// <param name="IsSample">True when the listings are invented samples.</param>
+public sealed record OutsideListingsResponse(PlaceResponse Place, string? SourceName, bool IsSample, IReadOnlyList<OutsideListingResponse> Listings);

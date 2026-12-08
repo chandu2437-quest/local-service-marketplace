@@ -129,3 +129,19 @@ export function offerCountLabel(count: number | string): string {
   const total = toInt(count);
   return total === 1 ? "1 provider" : `${total} providers`;
 }
+
+/** "4.5 out of 5 (120 ratings)"; null when the source gave no rating. */
+export function formatOutsideRating(rating: number | string | null | undefined, count: number | string | null | undefined): string | null {
+  if (rating === null || rating === undefined || rating === "") return null;
+  const value = Number(rating);
+  if (!Number.isFinite(value) || value < 0 || value > 5) return null;
+  const total = count === null || count === undefined || count === "" ? NaN : Number(count);
+  const counted = Number.isInteger(total) && total >= 0 ? ` (${total.toLocaleString("en-US")} ${total === 1 ? "rating" : "ratings"})` : "";
+  return `${value.toFixed(1)} out of 5${counted}`;
+}
+
+/** A tel: address for a displayed phone number; null when it has too few digits to dial. */
+export function phoneHref(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/[^\d+]/g, "");
+  return digits.replace(/\D/g, "").length >= 7 ? `tel:${digits}` : null;
+}

@@ -44,6 +44,16 @@ internal static class DiscoveryEndpoints
             .WithName("ListLocalDeals").WithSummary("Deals in force at providers serving a place, soonest to end first. Empty while deals are switched off.")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        group.MapGet("/listings/outside", async Task<Ok<OutsideListingsResponse>> (string? category, string? location, IDiscoveryManager manager, CancellationToken ct) =>
+            {
+                var result = await manager.ListOutsideAsync(category, location, ct);
+                return TypedResults.Ok(new OutsideListingsResponse(ToResponse(result.Place), result.Source?.Name, result.Source?.IsSample ?? false,
+                    [.. result.Listings.Select(l => new OutsideListingResponse(l.ExternalId, l.Name, l.Address, l.Rating, l.RatingCount, l.Phone, l.WebsiteUrl, l.SourceUrl))]));
+            })
+            .WithName("ListOutsideListings")
+            .WithSummary("Businesses of one kind near a place that have not joined, from an outside source. Fetched on demand, never stored; empty while switched off.")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
         group.MapGet("/services/search", async Task<Ok<ServiceSearchResponse>> (
                 string? category, string? location, string? scope, string? providerType, long? maxTotal, SearchSort? sort,
                 bool? nearby, string? cursor, int? limit, IDiscoveryManager manager, CancellationToken ct) =>

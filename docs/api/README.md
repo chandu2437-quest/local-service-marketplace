@@ -51,6 +51,7 @@
 | Admin | `PUT /v1/admin/users/{userId}/platform-role`; `POST /v1/admin/categories`, `/admin/categories/{id}/schemas` | Admin |
 | Reviews | `GET /v1/providers/{slug}/reviews` | Public; published reviews of active providers |
 | Reviews | `POST /v1/reviews`; `GET /v1/reviews/bookings/{bookingId}` | The consumer of the booking (completed jobs only, once) |
+| Outside listings | `GET /v1/listings/outside?category=&location=` | Public; businesses that have not joined, fetched on demand from the configured source, empty while switched off |
 | Deals | `GET /v1/providers/{slug}/deals`, `/v1/deals?location=` | Public; only while deals are switched on |
 | Deals | `GET, POST /v1/provider/organizations/{providerId}/deals`; `POST /v1/provider/deals/{dealId}/end` | Member to view, Owner to change |
 | Figures | `GET /v1/provider/organizations/{providerId}/summary` | Member |

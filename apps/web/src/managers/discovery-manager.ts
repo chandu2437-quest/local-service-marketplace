@@ -95,3 +95,17 @@ export async function getQuote(quoteId: string) {
     throw error;
   }
 }
+
+/**
+ * Businesses of one kind near a place that have not joined, from an outside source.
+ * Null when there is nothing to show or the lookup failed: the page works without them.
+ */
+export async function listOutsideListings(category: string, location: string) {
+  await connection();
+  try {
+    const result = await unwrap(marketplaceApi().GET("/v1/listings/outside", { params: { query: { category, location } } }));
+    return result.sourceName && result.listings.length > 0 ? result : null;
+  } catch {
+    return null;
+  }
+}

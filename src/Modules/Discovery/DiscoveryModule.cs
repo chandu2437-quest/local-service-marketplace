@@ -1,11 +1,14 @@
 using Marketplace.Modules.Discovery.Configuration;
+using Marketplace.Modules.Discovery.BusinessObjects;
 using Marketplace.Modules.Discovery.Endpoints;
+using Marketplace.Modules.Discovery.ExternalServices;
 using Marketplace.Modules.Discovery.Managers;
 using Marketplace.SharedKernel;
 using Marketplace.SharedKernel.Configuration;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Marketplace.Modules.Discovery;
 
@@ -20,6 +23,12 @@ public sealed class DiscoveryModule : IModule
     public void AddServices(IServiceCollection services)
     {
         services.AddValidatedOptions<DiscoveryOptions>(DiscoveryOptions.Section);
+        services.AddSingleton<SandboxOutsideListingSource>();
+        services.AddSingleton<NoOutsideListingSource>();
+        services.AddTransient<IOutsideListingSource>(provider =>
+            provider.GetRequiredService<IOptions<DiscoveryOptions>>().Value.OutsideListingsProvider == OutsideListingRules.Sandbox
+                ? provider.GetRequiredService<SandboxOutsideListingSource>()
+                : provider.GetRequiredService<NoOutsideListingSource>());
         services.AddScoped<IDiscoveryManager, DiscoveryManager>();
     }
 

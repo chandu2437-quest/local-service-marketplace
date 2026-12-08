@@ -3,10 +3,12 @@ using Marketplace.Modules.Catalog.BusinessObjects;
 using Marketplace.Modules.Catalog.Managers;
 using Marketplace.Modules.Discovery.BusinessObjects;
 using Marketplace.Modules.Discovery.Configuration;
+using Marketplace.Modules.Discovery.ExternalServices;
 using Marketplace.Modules.Pricing.BusinessObjects;
 using Marketplace.Modules.Pricing.Managers;
 using Marketplace.SharedKernel.Errors;
 using Marketplace.SharedKernel.ModuleContracts;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Marketplace.Modules.Discovery.Managers;
@@ -38,6 +40,11 @@ public interface IDiscoveryManager
     Task<QuoteView> GetQuoteAsync(Guid quoteId, CancellationToken cancellationToken);
     /// <summary>Deals in force at providers that serve the place, soonest to end first. Empty while deals are switched off.</summary>
     Task<LocalDeals> ListDealsAsync(string? location, CancellationToken cancellationToken);
+    /// <summary>
+    /// Businesses of one kind near a place that have not joined, from the outside source. Fetched now and
+    /// never stored. Empty (with no source) while switched off or when the source cannot be reached.
+    /// </summary>
+    Task<OutsideListings> ListOutsideAsync(string? categorySlug, string? location, CancellationToken cancellationToken);
 }
 
 /// <summary>A deal with the provider that offers it.</summary>
@@ -51,8 +58,32 @@ public sealed record QuoteView(QuoteSnapshot Quote, string? ProviderSlug, bool I
 
 internal sealed class DiscoveryManager(
     IServiceOfferManager offers, ICatalogManager catalog, IProviderLocator locator, IProviderDirectory providers,
-    IPricingManager pricing, IQuoteManager quotes, IDealManager deals, IOptions<DiscoveryOptions> options, TimeProvider clock) : IDiscoveryManager
+    IPricingManager pricing, IQuoteManager quotes, IDealManager deals, IOutsideListingSource outside, IOptions<DiscoveryOptions> options,
+    TimeProvider clock, ILogger<DiscoveryManager> logger) : IDiscoveryManager
 {
+    public async Task<OutsideListings> ListOutsideAsync(string? categorySlug, string? location, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(categorySlug)) throw Errors.Invalid("category", "Choose a service.");
+        var place = await ResolvePlaceAsync(location, cancellationToken);
+        var category = (await catalog.GetCategoryAsync(categorySlug, cancellationToken)).Category;
+        if (category.Status == CategoryStatus.Hidden || options.Value.OutsideListingsProvider == OutsideListingRules.None)
+            return new OutsideListings(place, null, []);
+        try
+        {
+            var max = options.Value.OutsideListingsMax;
+            var found = await outside.SearchAsync(new OutsideListingQuery(category.Name, place, max), cancellationToken);
+            return new OutsideListings(place, outside.Info, OutsideListingRules.Clean(found, max));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or InvalidOperationException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            // The platform's own results must never fail because an outside service did. The message may
+            // quote the service's reply, so only the kind of failure is logged.
+            logger.LogWarning("Outside listings from {Source} failed: {Failure}", outside.Info.Key, exception.GetType().Name);
+            return new OutsideListings(place, null, []);
+        }
+    }
+
     public async Task<LocalDeals> ListDealsAsync(string? location, CancellationToken cancellationToken)
     {
         var place = await ResolvePlaceAsync(location, cancellationToken);

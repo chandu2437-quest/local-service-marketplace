@@ -248,6 +248,35 @@ public sealed class DiscoveryTests(MarketplaceApi api)
     // ---- Text search -----------------------------------------------------------------------
 
     [Fact]
+    public async Task Businesses_that_have_not_joined_are_listed_from_the_outside_source_and_never_stored()
+    {
+        const string url = "/v1/listings/outside?category=residential-cleaning&location=75038";
+        var first = await api.Anonymous().GetJsonAsync(url);
+        Assert.Equal("Sample directory", first.GetProperty("sourceName").GetString());
+        Assert.True(first.GetProperty("isSample").GetBoolean());
+        Assert.Equal("Irving", first.GetProperty("place").GetProperty("city").GetString());
+        var listings = first.GetProperty("listings").EnumerateArray().ToList();
+        Assert.Equal(5, listings.Count);
+        Assert.All(listings, l => Assert.EndsWith("(sample)", l.GetProperty("name").GetString()));
+        Assert.Contains(listings, l => l.GetProperty("name").GetString() == "Irving Cleaning Co. (sample)");
+
+        // Asking again gives the same businesses, so a page does not reshuffle on reload.
+        var second = await api.Anonymous().GetJsonAsync(url);
+        Assert.Equal(listings.Select(l => l.GetProperty("externalId").GetString()), second.GetProperty("listings").EnumerateArray().Select(l => l.GetProperty("externalId").GetString()));
+
+        // A category nobody has joined yet is exactly where outside businesses help most.
+        var handyman = await api.Anonymous().GetJsonAsync("/v1/listings/outside?category=handyman&location=75038");
+        Assert.NotEmpty(handyman.GetProperty("listings").EnumerateArray());
+
+        // None of them became a provider of ours.
+        Assert.Empty((await api.Anonymous().GetJsonAsync("/v1/search?q=Northside")).GetProperty("providers").EnumerateArray());
+
+        await (await api.Anonymous().GetAsync("/v1/listings/outside?category=residential-cleaning")).ShouldBeProblemAsync(422, "request.invalid");
+        await (await api.Anonymous().GetAsync("/v1/listings/outside?location=75038")).ShouldBeProblemAsync(422, "request.invalid");
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Anonymous().GetAsync("/v1/listings/outside?category=no-such-thing&location=75038")).StatusCode);
+    }
+
+    [Fact]
     public async Task Text_search_finds_services_by_synonym_and_providers_by_name()
     {
         var maid = await api.Anonymous().GetJsonAsync("/v1/search?q=maid");
