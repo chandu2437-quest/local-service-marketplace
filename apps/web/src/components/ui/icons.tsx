@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export type IconName =
   | "sparkles" | "car" | "wrench" | "wifi" | "bolt" | "leaf" | "store" | "shield" | "lock"
-  | "userPlus" | "user" | "mail" | "inbox" | "search" | "calendar" | "home";
+  | "userPlus" | "user" | "mail" | "inbox" | "search" | "calendar" | "home" | "truck" | "utensils" | "camera";
 
 const paths: Record<IconName, ReactNode> = {
   sparkles: (
@@ -99,6 +99,28 @@ const paths: Record<IconName, ReactNode> = {
       <path d="m3.5 11 8.5-7 8.5 7" />
       <path d="M5.5 9.8V20h13V9.8" />
       <path d="M10 20v-5.5h4V20" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M2.5 6.5h11v10h-11z" />
+      <path d="M13.5 10h4.2l3.3 3.3v3.2h-7.5" />
+      <circle cx="7" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </>
+  ),
+  utensils: (
+    <>
+      <path d="M7 3v18" />
+      <path d="M4 3v5a3 3 0 0 0 6 0V3" />
+      <path d="M17 21v-7" />
+      <path d="M17 14c-1.7 0-3-1.6-3-5 0-3.3 1.3-6 3-6v11Z" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M3 8.5h4l1.6-2.5h6.8L17 8.5h4V19H3V8.5Z" />
+      <circle cx="12" cy="13.5" r="3.5" />
     </>
   ),
 };

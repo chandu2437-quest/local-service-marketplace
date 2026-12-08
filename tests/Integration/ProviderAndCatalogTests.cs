@@ -4,6 +4,7 @@ using Marketplace.Infrastructure.Persistence;
 using Marketplace.Modules.Catalog.DataObjects;
 using Marketplace.Modules.Identity.DataObjects;
 using Marketplace.Modules.Providers.DataObjects;
+using Marketplace.SharedKernel.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -172,7 +173,7 @@ public sealed class ProviderAndCatalogTests(MarketplaceApi api)
         async Task<(int, int, int, int, int, int)> Counts() => await api.AsActorAsync(a => a.BecomeSystem(), async db => (
             await db.Set<User>().CountAsync(u => u.Email.EndsWith("@sandbox.example")),
             await db.Set<Account>().CountAsync(a => a.Email!.EndsWith("@sandbox.example")),
-            await db.Set<Provider>().CountAsync(p => p.Slug == "sparkle-and-shine-cleaning" || p.Slug == "lone-star-mobile-detailing" || p.Slug == "marias-home-cleaning"),
+            await db.Set<Provider>().CountAsync(p => DemoIds.Providers.All.Contains(p.Id)),
             await db.Set<PricingModel>().CountAsync(),
             await db.Set<ProviderTypeDefinition>().CountAsync(),
             await db.Set<ServiceSchema>().CountAsync(s => s.Version == 1 && s.PublishedByUserId == null)));
@@ -180,7 +181,7 @@ public sealed class ProviderAndCatalogTests(MarketplaceApi api)
         var before = await Counts();
         await api.Services.GetRequiredService<DatabaseInitializer>().SeedAsync(includeDemoData: true);
         Assert.Equal(before, await Counts());
-        Assert.Equal((7, 7, 3, 5, 2, 2), before);
+        Assert.Equal((13, 13, 9, 5, 2, 5), before);
     }
 
     [Fact]

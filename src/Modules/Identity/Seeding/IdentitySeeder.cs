@@ -32,6 +32,12 @@ internal sealed class IdentitySeeder(
             (DemoIds.Users.SparkleStaff, "sparkle-staff", "Stefan Staff (Sparkle & Shine)", PlatformRole.None),
             (DemoIds.Users.LoneStarOwner, "lonestar-owner", "Luis Owner (Lone Star Detailing)", PlatformRole.None),
             (DemoIds.Users.MariaOwner, "maria", "Maria Individual (Maria's Home Cleaning)", PlatformRole.None),
+            (DemoIds.Users.TrinityOwner, "trinity-owner", "Tariq Owner (Trinity Movers)", PlatformRole.None),
+            (DemoIds.Users.CarefulOwner, "careful-owner", "Carmen Owner (Coppell Careful Moving)", PlatformRole.None),
+            (DemoIds.Users.KitchenOwner, "kitchen-owner", "Kofi Owner (Las Colinas Catering Kitchen)", PlatformRole.None),
+            (DemoIds.Users.MasalaOwner, "masala-owner", "Meera Owner (Masala & Mesquite Catering)", PlatformRole.None),
+            (DemoIds.Users.GoldenHourOwner, "goldenhour-owner", "Grace Owner (Golden Hour Photo Studio)", PlatformRole.None),
+            (DemoIds.Users.BluebonnetOwner, "bluebonnet-owner", "Ben Owner (Bluebonnet Event Photography)", PlatformRole.None),
         ];
 
         var existing = await db.Set<User>().Where(u => u.Email.EndsWith(DemoIds.DemoEmailSuffix)).ToListAsync(cancellationToken);

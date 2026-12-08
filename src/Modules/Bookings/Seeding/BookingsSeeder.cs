@@ -14,7 +14,7 @@ internal sealed class BookingsSeeder(IMarketplaceDb db) : ISeedContributor
     /// <summary>Fictional working hours for the sample providers: Monday to Saturday, 8 am to 6 pm.</summary>
     public async Task SeedDemoDataAsync(CancellationToken cancellationToken)
     {
-        Guid[] providers = [DemoIds.Providers.SparkleCleaning, DemoIds.Providers.LoneStarDetailing, DemoIds.Providers.MariaCleaning];
+        Guid[] providers = [.. DemoIds.Providers.All];
         var withHours = await db.Set<AvailabilityWindow>().Where(w => providers.Contains(w.ProviderId)).Select(w => w.ProviderId).Distinct().ToListAsync(cancellationToken);
         foreach (var providerId in providers.Except(withHours))
         {

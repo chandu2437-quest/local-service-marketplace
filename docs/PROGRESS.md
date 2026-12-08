@@ -280,6 +280,28 @@ ratings in search results; provider replies to reviews; storefront visit counts;
 without a booking and attachments on cases; more than one application instance for
 scheduled work. The settings added in this sprint are defaults for the founder to review.
 
+## Scoutzo direction (from 2026-12-07)
+
+The founder redirected the product: one place where people decide on any local service with few
+clicks (prices, ratings, photos, recent work), with AI help inside the pages. Built one small pull
+request at a time; the Sprint 7 pilot checks wait behind it.
+
+| Piece | Status |
+|---|---|
+| 1 Name: Scoutzo Services | Done (#7) |
+| 2 More categories: Moving and Catering (by quote), Photography (instant price), six fictional businesses | Done |
+| 3 Outside listings in search (licensed source, behind an interface) | Next; needs a Google Maps Platform key to switch on |
+| 4 Claim your business | |
+| 5 Richer profiles: photos, recent work, Instagram and website links | Needs photo storage |
+| 6 Decide at a glance: ratings, photos, verification in results and comparison | |
+| 7 AI help inside search, results, business pages and comparison | Needs an Anthropic API key |
+| 8 Itemized quotes and My Plans | |
+
+Piece 2 notes: categories stay data (`CatalogSeeder`); new ones are appended so existing databases keep
+their order, and each sample business is seeded only if it has no service yet. Questions for quote-only
+categories are optional so listings show before any form is filled. `DemoIds.Providers.All` drives the
+hours and payout seeders. Test: `DiscoveryTests.Movers_and_caterers_are_listed_for_a_quote...`.
+
 ## Sprint 7: Pilot — next
 
 Before starting, re-run the checks in the README ("Check everything").

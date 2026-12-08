@@ -212,17 +212,23 @@ function ResultList({
     </ButtonLink>
   ) : null;
   const nothing = result.priced.length === 0 && result.quoteRequired.length === 0;
+  // A category priced only by quote (movers, caterers) has no price order to talk about.
+  const quoteOnly = result.priced.length === 0 && result.quoteRequired.length > 0 && toInt(result.totalPriced) === 0;
 
   return (
     <>
       <div>
         <h2 id="results-heading" className="text-lg font-semibold">
-          {offerCountLabel(result.totalPriced)} with a price for your job
+          {quoteOnly ? `${offerCountLabel(result.quoteRequired.length)} near ${result.place.city}` : `${offerCountLabel(result.totalPriced)} with a price for your job`}
         </h2>
-        <p className="mt-1 text-sm text-muted">
-          {result.scope.answers.map((answer) => `${answer.label}: ${answer.displayValue}`).join(" · ")}. Totals are for exactly these answers;
-          tax, if any, is added at checkout.
-        </p>
+        {quoteOnly ? (
+          <p className="mt-1 text-sm text-muted">These businesses look at each job and send you a price. Nothing is charged until you accept one.</p>
+        ) : (
+          <p className="mt-1 text-sm text-muted">
+            {result.scope.answers.map((answer) => `${answer.label}: ${answer.displayValue}`).join(" · ")}. Totals are for exactly these answers;
+            tax, if any, is added at checkout.
+          </p>
+        )}
       </div>
 
       {nothing ? (
@@ -280,7 +286,9 @@ function ResultList({
             <h2 id="quote-required-heading" className="text-lg font-semibold">
               Quote required
             </h2>
-            <p className="mt-1 text-sm text-muted">These providers price this job individually, so they are not part of the price order above.</p>
+            <p className="mt-1 text-sm text-muted">
+              {quoteOnly ? "Describe your job once and they each answer with a price." : "These providers price this job individually, so they are not part of the price order above."}
+            </p>
             {requestsEnabled() ? (
               <div className="mt-3">
                 <ButtonLink href={`/requests/new?${new URLSearchParams({ category: categorySlug, location: result.place.postalCode })}`} variant="secondary">

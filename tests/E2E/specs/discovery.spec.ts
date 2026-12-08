@@ -205,3 +205,26 @@ test("comparison explains what to do when nothing was picked", async ({ page }) 
   await page.goto("/quotes/00000000-0000-4000-8000-000000000000");
   await expect(page.getByRole("heading", { name: /couldn't find that page/ })).toBeVisible();
 });
+
+test("movers are listed for a quote without any questions first, and photographers with a price", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Moving", "Catering", "Photography"]) await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+
+  await chooseLocation(page, "75038", "/services/moving");
+  await expect(page.getByRole("heading", { level: 1, name: "Moving" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /near Irving/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: /Trinity Movers/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: /Coppell Careful Moving/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Post a request to get their prices" })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+  await noSidewaysScroll(page);
+
+  await page.goto("/services/event-photography");
+  const job = formWith(page, "Update prices");
+  await job.getByLabel("Hours of coverage").fill("3");
+  await job.getByLabel("Occasion").selectOption({ label: "Wedding" });
+  await job.getByRole("button", { name: "Update prices" }).click();
+  await expect(page).toHaveURL(/input\.hours=3/);
+  const golden = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3, name: /Golden Hour Photo Studio/ }) });
+  await expect(golden.getByText("$570.00")).toBeVisible();
+});

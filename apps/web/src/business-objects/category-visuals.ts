@@ -12,7 +12,10 @@ const iconRules: [RegExp, IconName][] = [
   [/electric|power|energy/, "bolt"],
   [/lawn|garden|landscap|tree/, "leaf"],
   [/security|alarm/, "shield"],
-  [/home|house|moving/, "home"],
+  [/moving|movers|relocat/, "truck"],
+  [/cater|food|chef/, "utensils"],
+  [/photo|camera|video/, "camera"],
+  [/home|house/, "home"],
 ];
 
 export function categoryIcon(slug: string, name: string): IconName {
