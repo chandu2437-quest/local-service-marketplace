@@ -248,6 +248,30 @@ public sealed class DiscoveryTests(MarketplaceApi api)
     // ---- Text search -----------------------------------------------------------------------
 
     [Fact]
+    public async Task Movers_and_caterers_are_listed_for_a_quote_and_photographers_with_an_exact_price()
+    {
+        async Task<JsonElement> In(string category, object scope) => await api.Anonymous().GetJsonAsync(
+            $"/v1/services/search?category={category}&location={Irving}&scope={Scope(scope)}&limit=50");
+
+        var movers = await In("moving", new { homeSize = "two", destination = "Coppell" });
+        Assert.Null(Find(movers.GetProperty("priced"), "trinity-movers"));
+        Assert.Equal("QuoteRequired", Find(movers.GetProperty("quoteRequired"), "trinity-movers")!.Value.GetProperty("pricing").GetString());
+        Assert.NotNull(Find(movers.GetProperty("quoteRequired"), "coppell-careful-moving"));
+
+        var caterers = await In("catering", new { guests = 30, serviceStyle = "buffet" });
+        Assert.NotNull(Find(caterers.GetProperty("quoteRequired"), "las-colinas-catering-kitchen"));
+        Assert.NotNull(Find(caterers.GetProperty("quoteRequired"), "masala-and-mesquite-catering"));
+
+        // A three-hour wedding: Golden Hour 100 + 3 x 90 + 200 = 570.00; Bluebonnet 200 + 3 x 150 + 300 = 950.00.
+        var photographers = (await In("event-photography", new { hours = 3, eventType = "wedding" })).GetProperty("priced");
+        Assert.Equal(57000, Total(Find(photographers, "golden-hour-photo-studio")!.Value));
+        Assert.Equal(95000, Total(Find(photographers, "bluebonnet-event-photography")!.Value));
+
+        var byWord = await api.Anonymous().GetJsonAsync("/v1/search?q=photographer");
+        Assert.Equal("event-photography", byWord.GetProperty("categories")[0].GetProperty("slug").GetString());
+    }
+
+    [Fact]
     public async Task Text_search_finds_services_by_synonym_and_providers_by_name()
     {
         var maid = await api.Anonymous().GetJsonAsync("/v1/search?q=maid");
