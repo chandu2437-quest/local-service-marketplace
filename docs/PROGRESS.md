@@ -288,6 +288,9 @@ Before starting, re-run the checks in the README ("Check everything").
 
 ## Open decisions (founder)
 
-Brand, whether and when to move sign-in to Okta, hosting domains (placeholders `marketplace.example` are in
+Decided: the product is called **Scoutzo Services** (2026-12-07; `Brand.Name` in the API, `brandName` in the web app).
+The repository, namespaces and Azure resource names keep "marketplace".
+
+Whether and when to move sign-in to Okta, hosting domains (placeholders `marketplace.example` are in
 the Staging and Production settings), refund rules beyond the 24-hour window, tax
 responsibility, when providers are paid after a job, verification vendor, utility partners.

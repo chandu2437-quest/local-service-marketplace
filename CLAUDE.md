@@ -1,4 +1,4 @@
-# Local Service Marketplace
+# Scoutzo Services (local service marketplace)
 
 - Use the .NET 10 SDK only: `source scripts/dev-env.sh` (SDK lives in `~/.dotnet`).
 - Follow `docs/architecture/layering.md`: Managers, BusinessObjects, DataObjects,

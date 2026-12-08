@@ -5,6 +5,8 @@ test.describe("guest", () => {
   test("browses the home page without signing in", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1, name: "What do you need today?" })).toBeVisible();
+    await expect(page).toHaveTitle("Scoutzo Services");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Scoutzo Services" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cleaning" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Car care" })).toBeVisible();
     // Categories without inventory are labelled, not hidden.

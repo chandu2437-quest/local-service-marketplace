@@ -1,6 +1,6 @@
-# Local Service Marketplace
+# Scoutzo Services
 
-Local-first, two-sided service marketplace (working title). Built from
+Local-first, two-sided service marketplace. Built from
 `Local_Service_Marketplace_Blueprint.docx`. All data and integrations are fictional or
 sandboxed until real providers and partners are onboarded.
 
