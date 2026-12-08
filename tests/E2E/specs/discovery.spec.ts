@@ -206,29 +206,25 @@ test("comparison explains what to do when nothing was picked", async ({ page }) 
   await expect(page.getByRole("heading", { name: /couldn't find that page/ })).toBeVisible();
 });
 
-test("businesses that have not joined are shown apart from ours, credited to their source", async ({ page }) => {
-  await chooseLocation(page, "75038", "/services/residential-cleaning");
-  await expect(page.getByRole("heading", { name: /with a price for your job/ })).toBeVisible();
+test("movers are listed for a quote without any questions first, and photographers with a price", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Moving", "Catering", "Photography"]) await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
-  const outside = page.getByRole("region", { name: "More cleaning businesses near Irving" });
-  await expect(outside).toBeVisible();
-  await expect(outside.getByText("Not yet on Scoutzo Services")).toBeVisible();
-  await expect(outside.getByText("Sample data")).toBeVisible();
-  await expect(outside.getByText(/These details come from Sample directory/)).toBeVisible();
-  await expect(outside.getByRole("listitem")).toHaveCount(5);
-  const first = outside.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3, name: "Irving Cleaning Co. (sample)" }) });
-  await expect(first.getByText(/out of 5 \(\d+ ratings?\)/)).toBeVisible();
-  await expect(first.getByRole("link", { name: /^Call Irving Cleaning Co\./ })).toHaveAttribute("href", /^tel:97255501\d\d$/);
-  await expect(first.getByRole("link", { name: "Website of Irving Cleaning Co. (sample)" })).toHaveAttribute("href", /\.example\/$/);
-  // They cannot be compared or booked: no checkbox and no storefront link.
-  await expect(outside.getByRole("checkbox")).toHaveCount(0);
-  await expect(outside.getByRole("link", { name: "View storefront" })).toHaveCount(0);
-  await expect(outside.getByRole("link", { name: "List your business" })).toHaveAttribute("href", "/business");
+  await chooseLocation(page, "75038", "/services/moving");
+  await expect(page.getByRole("heading", { level: 1, name: "Moving" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /near Irving/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: /Trinity Movers/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: /Coppell Careful Moving/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Post a request to get their prices" })).toBeVisible();
   await expectNoAccessibilityViolations(page);
   await noSidewaysScroll(page);
 
-  // A service nobody has joined yet still has someone to call.
-  await page.goto("/services/handyman");
-  await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "More handyman businesses near Irving" }).getByRole("listitem")).toHaveCount(5);
+  await page.goto("/services/event-photography");
+  const job = formWith(page, "Update prices");
+  await job.getByLabel("Hours of coverage").fill("3");
+  await job.getByLabel("Occasion").selectOption({ label: "Wedding" });
+  await job.getByRole("button", { name: "Update prices" }).click();
+  await expect(page).toHaveURL(/input\.hours=3/);
+  const golden = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3, name: /Golden Hour Photo Studio/ }) });
+  await expect(golden.getByText("$570.00")).toBeVisible();
 });

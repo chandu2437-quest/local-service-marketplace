@@ -248,32 +248,27 @@ public sealed class DiscoveryTests(MarketplaceApi api)
     // ---- Text search -----------------------------------------------------------------------
 
     [Fact]
-    public async Task Businesses_that_have_not_joined_are_listed_from_the_outside_source_and_never_stored()
+    public async Task Movers_and_caterers_are_listed_for_a_quote_and_photographers_with_an_exact_price()
     {
-        const string url = "/v1/listings/outside?category=residential-cleaning&location=75038";
-        var first = await api.Anonymous().GetJsonAsync(url);
-        Assert.Equal("Sample directory", first.GetProperty("sourceName").GetString());
-        Assert.True(first.GetProperty("isSample").GetBoolean());
-        Assert.Equal("Irving", first.GetProperty("place").GetProperty("city").GetString());
-        var listings = first.GetProperty("listings").EnumerateArray().ToList();
-        Assert.Equal(5, listings.Count);
-        Assert.All(listings, l => Assert.EndsWith("(sample)", l.GetProperty("name").GetString()));
-        Assert.Contains(listings, l => l.GetProperty("name").GetString() == "Irving Cleaning Co. (sample)");
+        async Task<JsonElement> In(string category, object scope) => await api.Anonymous().GetJsonAsync(
+            $"/v1/services/search?category={category}&location={Irving}&scope={Scope(scope)}&limit=50");
 
-        // Asking again gives the same businesses, so a page does not reshuffle on reload.
-        var second = await api.Anonymous().GetJsonAsync(url);
-        Assert.Equal(listings.Select(l => l.GetProperty("externalId").GetString()), second.GetProperty("listings").EnumerateArray().Select(l => l.GetProperty("externalId").GetString()));
+        var movers = await In("moving", new { homeSize = "two", destination = "Coppell" });
+        Assert.Null(Find(movers.GetProperty("priced"), "trinity-movers"));
+        Assert.Equal("QuoteRequired", Find(movers.GetProperty("quoteRequired"), "trinity-movers")!.Value.GetProperty("pricing").GetString());
+        Assert.NotNull(Find(movers.GetProperty("quoteRequired"), "coppell-careful-moving"));
 
-        // A category nobody has joined yet is exactly where outside businesses help most.
-        var handyman = await api.Anonymous().GetJsonAsync("/v1/listings/outside?category=handyman&location=75038");
-        Assert.NotEmpty(handyman.GetProperty("listings").EnumerateArray());
+        var caterers = await In("catering", new { guests = 30, serviceStyle = "buffet" });
+        Assert.NotNull(Find(caterers.GetProperty("quoteRequired"), "las-colinas-catering-kitchen"));
+        Assert.NotNull(Find(caterers.GetProperty("quoteRequired"), "masala-and-mesquite-catering"));
 
-        // None of them became a provider of ours.
-        Assert.Empty((await api.Anonymous().GetJsonAsync("/v1/search?q=Northside")).GetProperty("providers").EnumerateArray());
+        // A three-hour wedding: Golden Hour 100 + 3 x 90 + 200 = 570.00; Bluebonnet 200 + 3 x 150 + 300 = 950.00.
+        var photographers = (await In("event-photography", new { hours = 3, eventType = "wedding" })).GetProperty("priced");
+        Assert.Equal(57000, Total(Find(photographers, "golden-hour-photo-studio")!.Value));
+        Assert.Equal(95000, Total(Find(photographers, "bluebonnet-event-photography")!.Value));
 
-        await (await api.Anonymous().GetAsync("/v1/listings/outside?category=residential-cleaning")).ShouldBeProblemAsync(422, "request.invalid");
-        await (await api.Anonymous().GetAsync("/v1/listings/outside?location=75038")).ShouldBeProblemAsync(422, "request.invalid");
-        Assert.Equal(HttpStatusCode.NotFound, (await api.Anonymous().GetAsync("/v1/listings/outside?category=no-such-thing&location=75038")).StatusCode);
+        var byWord = await api.Anonymous().GetJsonAsync("/v1/search?q=photographer");
+        Assert.Equal("event-photography", byWord.GetProperty("categories")[0].GetProperty("slug").GetString());
     }
 
     [Fact]

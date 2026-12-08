@@ -301,7 +301,7 @@ public sealed class LocalIdentityTests(MarketplaceApi api)
     public async Task Sample_accounts_are_listed_and_can_sign_in_without_confirming()
     {
         var demo = await api.Anonymous().GetJsonAsync("/v1/auth/demo-accounts");
-        Assert.Equal(7, demo.GetProperty("accounts").GetArrayLength());
+        Assert.Equal(13, demo.GetProperty("accounts").GetArrayLength());
         Assert.Equal(MarketplaceApi.DemoPassword, demo.GetProperty("password").GetString());
         Assert.NotEmpty(await api.PasswordSignInAsync(MarketplaceApi.EmailOf("consumer"), MarketplaceApi.DemoPassword));
     }

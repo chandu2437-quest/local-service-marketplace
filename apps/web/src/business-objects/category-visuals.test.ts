@@ -9,6 +9,10 @@ describe("categoryIcon", () => {
     ["internet", "Internet", "wifi"],
     ["electricity", "Electricity", "bolt"],
     ["lawn-care", "Lawn care", "leaf"],
+    ["moving", "Moving", "truck"],
+    ["catering", "Catering", "utensils"],
+    ["event-photography", "Photography", "camera"],
+    ["home-inspection", "Home inspection", "home"],
   ])("%s -> %s", (slug, name, icon) => expect(categoryIcon(slug, name)).toBe(icon));
 
   it("falls back for a category nobody has seen before", () => expect(categoryIcon("pet-sitting", "Pet sitting")).toBe("sparkles"));

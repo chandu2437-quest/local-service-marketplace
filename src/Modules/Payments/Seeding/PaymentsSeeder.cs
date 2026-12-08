@@ -16,7 +16,7 @@ internal sealed class PaymentsSeeder(IMarketplaceDb db, TimeProvider clock) : IS
     /// <summary>The sample providers have finished (sandbox) payout onboarding, so their services can be booked.</summary>
     public async Task SeedDemoDataAsync(CancellationToken cancellationToken)
     {
-        Guid[] providers = [DemoIds.Providers.SparkleCleaning, DemoIds.Providers.LoneStarDetailing, DemoIds.Providers.MariaCleaning];
+        Guid[] providers = [.. DemoIds.Providers.All];
         var existing = await db.Set<PayoutAccount>().Where(a => providers.Contains(a.ProviderId)).Select(a => a.ProviderId).ToListAsync(cancellationToken);
         foreach (var providerId in providers.Except(existing))
             db.Set<PayoutAccount>().Add(new PayoutAccount
