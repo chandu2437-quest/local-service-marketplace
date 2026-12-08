@@ -3,6 +3,7 @@ using Marketplace.Modules.Identity.BusinessObjects;
 using Marketplace.Modules.Identity.Configuration;
 using Marketplace.Modules.Identity.DataAccess;
 using Marketplace.Modules.Identity.ExternalServices;
+using Marketplace.SharedKernel;
 using Marketplace.SharedKernel.Auth;
 using Marketplace.SharedKernel.Data;
 using Marketplace.SharedKernel.Errors;
@@ -187,7 +188,7 @@ internal sealed class AccountManager(
     }
 
     private Task SendCodeAsync(string to, string subject, string lead, string code, CancellationToken cancellationToken) =>
-        email.SendAsync(new EmailMessage(to, $"{subject} - Local Services",
+        email.SendAsync(new EmailMessage(to, $"{subject} - {Brand.Name}",
             $"{lead} {code}\n\n{CodeLifetime} If you did not ask for this, you can ignore this email."), cancellationToken);
 
     private void EnsureLocalIdentity()

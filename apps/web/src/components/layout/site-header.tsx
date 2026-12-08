@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClass } from "@/components/ui/button";
+import { brandName } from "@/business-objects/brand";
 import { Icon } from "@/components/ui/icons";
 import { AccountMenu, AccountMenuFallback } from "./account-menu";
 
@@ -12,7 +13,7 @@ export function SiteHeader() {
           <span aria-hidden="true" className="grid size-9 place-items-center rounded-xl bg-linear-to-br from-primary to-accent-sky text-primary-foreground shadow-sm">
             <Icon name="sparkles" size={20} className="group-hover:animate-wiggle" />
           </span>
-          <span>Local Services</span>
+          <span>{brandName}</span>
         </Link>
         <nav aria-label="Account" className="flex items-center gap-1">
           <Link href="/business" className={buttonClass("ghost", "max-md:hidden")}>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { brandName } from "@/business-objects/brand";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Page } from "@/components/ui/page";
@@ -96,7 +97,7 @@ async function Security() {
               </li>
               <li>Enter the 6-digit code the app shows.</li>
             </ol>
-            <CompleteEnrollmentForm method="authenticator" hint="The 6-digit code your app shows for Local Services." />
+            <CompleteEnrollmentForm method="authenticator" hint={`The 6-digit code your app shows for ${brandName}.`} />
           </>
         ) : null}
       </Card>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { brandName } from "@/business-objects/brand";
 import { formatDuration, formatServiceArea } from "@/business-objects/provider";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/provider/[slug]">
   // A failure here must not hide the page's own error handling.
   const provider = await getPublicProvider(slug).catch(() => null);
   if (!provider) return { title: "Provider not found" };
-  return { title: provider.displayName, description: provider.about ?? `${provider.displayName} on Local Services.` };
+  return { title: provider.displayName, description: provider.about ?? `${provider.displayName} on ${brandName}.` };
 }
 
 export default function StorefrontPage(props: PageProps<"/provider/[slug]">) {

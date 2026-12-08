@@ -1,5 +1,6 @@
 using Marketplace.Modules.Identity.BusinessObjects;
 using Marketplace.Modules.Identity.DataObjects;
+using Marketplace.SharedKernel;
 using Microsoft.AspNetCore.Identity;
 
 namespace Marketplace.Modules.Identity.ExternalServices;
@@ -56,7 +57,7 @@ public interface ILocalIdentityProvider
 
 internal sealed class LocalIdentityProvider(UserManager<Account> accounts) : ILocalIdentityProvider
 {
-    public const string AuthenticatorIssuer = "Local Services";
+    public const string AuthenticatorIssuer = Brand.Name;
     public const int RecoveryCodeCount = 8;
     public const string AlreadyRegistered = "An account with this email already exists. Sign in instead, or use a different email.";
     private static readonly string AuthenticatorProvider = TokenOptions.DefaultAuthenticatorProvider;

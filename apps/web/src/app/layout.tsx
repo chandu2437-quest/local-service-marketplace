@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { brandName } from "@/business-objects/brand";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Local Services", template: "%s | Local Services" },
+  title: { default: brandName, template: `%s | ${brandName}` },
   description: "Find, compare and book local services in Irving, Texas.",
 };
 
