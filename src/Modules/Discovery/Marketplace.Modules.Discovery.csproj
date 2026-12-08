@@ -5,4 +5,7 @@
     <ProjectReference Include="..\Catalog\Marketplace.Modules.Catalog.csproj" />
     <ProjectReference Include="..\Pricing\Marketplace.Modules.Pricing.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Marketplace.UnitTests" />
+  </ItemGroup>
 </Project>

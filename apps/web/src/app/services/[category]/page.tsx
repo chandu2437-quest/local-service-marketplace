@@ -20,6 +20,7 @@ import { buildScopeInputs, mapPreviewErrors } from "@/business-objects/scope-inp
 import { CompareForm } from "@/components/discovery/compare-form";
 import { LocationForm } from "@/components/discovery/location-form";
 import { OfferCard } from "@/components/discovery/offer-card";
+import { OutsideListings } from "@/components/discovery/outside-listings";
 import { ScopeFields, ScopeHiddenInputs } from "@/components/discovery/scope-fields";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -61,6 +62,11 @@ async function Results({ params, searchParams }: PageProps<"/services/[category]
           description="Providers for this service are not on the marketplace yet. Check back soon."
           action={<ButtonLink href="/">See all services</ButtonLink>}
         />
+        {location ? (
+          <Suspense fallback={null}>
+            <OutsideListings categorySlug={category.slug} categoryName={category.name} postalCode={location.postalCode} />
+          </Suspense>
+        ) : null}
       </Page>
     );
 
@@ -187,6 +193,10 @@ async function Results({ params, searchParams }: PageProps<"/services/[category]
           )}
         </section>
       </div>
+      {/* Streams in after our own results, so a slow outside source never holds them up. */}
+      <Suspense fallback={null}>
+        <OutsideListings categorySlug={category.slug} categoryName={category.name} postalCode={location.postalCode} />
+      </Suspense>
     </Page>
   );
 }

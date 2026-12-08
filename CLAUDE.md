@@ -39,6 +39,9 @@
 - Reviews and deals (ADR 0013): a review needs a completed booking and is never edited (admins hide, with a
   reason); a deal is a discount line added by `IPricingManager`, never a changed price rule. Figures
   (`IReportManager`) are computed from bookings and the ledger, not stored.
+- Outside listings (ADR 0014): businesses that have not joined come only from `IOutsideListingSource`, fetched
+  on demand; never store, log or audit their details (only the source's identifier may be kept), always
+  show them apart from our providers with the source credited.
 - Contract type names (`*Request`, `*Response`) must be unique across modules: the OpenAPI document merges same names.
 - Side effects after a change (emails, follow-up work) go through `IOutbox` and an `IOutboxHandler`;
   handlers must tolerate seeing an event twice. Event payloads never carry addresses or contact details.

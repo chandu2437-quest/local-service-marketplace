@@ -96,3 +96,23 @@ describe("display helpers", () => {
     expect(validFor("2026-12-01T12:30:00Z", now)).toBe("2 hours 30 min");
   });
 });
+
+describe("outside listings", () => {
+  it("formats a rating with its count, and leaves out what the source did not give", async () => {
+    const { formatOutsideRating } = await import("./discovery");
+    expect(formatOutsideRating(4.5, 120)).toBe("4.5 out of 5 (120 ratings)");
+    expect(formatOutsideRating("4", 1)).toBe("4.0 out of 5 (1 rating)");
+    expect(formatOutsideRating(3.75, null)).toBe("3.8 out of 5");
+    expect(formatOutsideRating(4.2, 1234)).toBe("4.2 out of 5 (1,234 ratings)");
+    expect(formatOutsideRating(null, 10)).toBeNull();
+    expect(formatOutsideRating(9, 10)).toBeNull();
+  });
+
+  it("makes a phone number dialable only when it has enough digits", async () => {
+    const { phoneHref } = await import("./discovery");
+    expect(phoneHref("(972) 555-0142")).toBe("tel:9725550142");
+    expect(phoneHref("+1 972-555-0142")).toBe("tel:+19725550142");
+    expect(phoneHref("call us")).toBeNull();
+    expect(phoneHref(null)).toBeNull();
+  });
+});
